@@ -36,7 +36,7 @@ All private tables enforce ownership and foreign key consistency. UUID primary k
 | activity_events | user_id, resource_id, event_type, occurred_at |
 | enrichment_jobs | resource_id, user_id, state, attempts, next_run_at, lease_until, last_error |
 | notification_preferences | user_id, digest cadence, reminder opt-in |
-| published_collections / published_items | sanitized public projection, explicitly chosen fields only |
+| published_profiles / published_collections / published_items | sanitized public projection, explicitly chosen fields only; profiles stay owner-only, so the public profile card is projected too |
 | share_tokens | hashed random token, collection id, expiry/revocation |
 | collection_followers / user_followers | later |
 | collection_members / collection_forks | later, roles and attribution |

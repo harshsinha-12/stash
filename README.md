@@ -1,3 +1,32 @@
-# Stash
+# stash.
 
-A personal internet library for everything worth revisiting.
+**Stay curious. Share what you find.**
+
+A playful personal internet library for articles, courses, research papers, repositories, videos, social posts and everything worth revisiting. Save in seconds, rediscover forgotten resources, track learning and publish curated shelves.
+
+![Dashboard concept](docs/assets/dashboard.svg)
+
+## Project status
+
+Product plan and interactive UI prototype. Supabase, metadata extraction, reminders, public publishing and AI are planned, not connected. The prototype uses illustrative local state.
+
+| Document | Contents |
+| --- | --- |
+| [Product plan](docs/PRODUCT_PLAN.md) | Complete product scope, public sharing, AI roadmap |
+| [Architecture](docs/ARCHITECTURE.md) | Stack, data model, security, enrichment and tests |
+| [Design system](docs/DESIGN.md) | Jellykit-inspired design and component inventory |
+| [Prototype](prototype/README.md) | Run the UI concept locally |
+
+![Public shelves](docs/assets/public-shelves.svg)
+
+![Coming soon: Ask Stash](docs/assets/ask-stash.svg)
+
+## Preview locally
+
+```sh
+cd prototype
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. No backend credentials required. Do not enter sensitive links into a demo on a shared device.

@@ -24,10 +24,13 @@ Product plan and interactive UI prototype. Supabase, metadata extraction, remind
 
 ## Preview locally
 
+The production app lives at the repository root (Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui). Use Node.js 22 (`nvm use` reads `.nvmrc`).
+
 ```sh
-cd prototype
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. No backend credentials required. Do not enter sensitive links into a demo on a shared device.
+Open http://localhost:3000. No backend credentials are required: every variable in `.env.example` is optional at this stage. Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:e2e` (run `npm run test:e2e:install` once to download the browser).
+
+`prototype/` is the legacy UI concept, kept for reference only. Do not enter sensitive links into a demo on a shared device.

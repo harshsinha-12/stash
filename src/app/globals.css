@@ -1,0 +1,284 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Class-based dark mode (next-themes sets `.dark` on <html>). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * `rail:` applies when the desktop sidebar is a narrow icon rail: always on
+ * tablets, and on desktop when the user collapses it. The collapsed state is
+ * set on <html> by an inline script before paint, so there is no layout shift.
+ */
+@custom-variant rail {
+  @media (width >= 48rem) and (width < 64rem) {
+    @slot;
+  }
+  &:where([data-sidebar="collapsed"] *) {
+    @media (width >= 64rem) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Design tokens. Brand values come from docs/DESIGN.md; everything else is
+ * derived from them. Names follow shadcn/ui so generated components inherit
+ * the Stash look.
+ */
+:root {
+  /* Brand */
+  --stash-canvas: #f9f8f4;
+  --stash-ink: #252035;
+  --stash-lilac: #d9caff;
+  --stash-mint: #d9f4de;
+  --stash-peach: #ffe7cb;
+  --stash-sky: #d9ecff;
+
+  /* Surfaces */
+  --background: var(--stash-canvas);
+  --foreground: var(--stash-ink);
+  --sidebar: #f3f1ea;
+  --card: #fffefb;
+  --card-foreground: var(--stash-ink);
+  --popover: #fffefb;
+  --popover-foreground: var(--stash-ink);
+
+  /* Text */
+  --muted: #f1efe8;
+  --muted-foreground: #67627a;
+  --subtle-foreground: #8e899b;
+
+  /* Interactive */
+  --primary: var(--stash-ink);
+  --primary-foreground: #fbfaf7;
+  --secondary: #efede6;
+  --secondary-foreground: var(--stash-ink);
+  --accent: #ecebe4;
+  --accent-foreground: var(--stash-ink);
+  --destructive: #b42318;
+  --border: #e7e4dc;
+  --border-strong: #d8d4ca;
+  --input: #dcd8ce;
+  --ring: #7b5cd6;
+  --brand: #7b5cd6;
+
+  /* Pastel accents: base, soft wash and readable ink for icons/text on them */
+  --lilac: var(--stash-lilac);
+  --lilac-soft: #f2edff;
+  --lilac-ink: #5b3fb3;
+  --mint: var(--stash-mint);
+  --mint-soft: #edf8ef;
+  --mint-ink: #2c6b40;
+  --peach: var(--stash-peach);
+  --peach-soft: #fff4e7;
+  --peach-ink: #8f4f16;
+  --sky: var(--stash-sky);
+  --sky-soft: #eef6ff;
+  --sky-ink: #2b5b91;
+
+  /* Elevation: very subtle, warm-tinted */
+  --shadow-xs: 0 1px 2px rgb(37 32 53 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(37 32 53 / 0.05), 0 2px 8px -2px rgb(37 32 53 / 0.06);
+  --shadow-md: 0 2px 4px rgb(37 32 53 / 0.04), 0 12px 32px -8px rgb(37 32 53 / 0.14);
+
+  color-scheme: light;
+}
+
+/* Dark mode is designed, not inverted: plum-tinted charcoal, muted pastels. */
+.dark {
+  --background: #17151c;
+  --foreground: #edebf2;
+  --sidebar: #131117;
+  --card: #1e1b24;
+  --card-foreground: #edebf2;
+  --popover: #221f29;
+  --popover-foreground: #edebf2;
+
+  --muted: #24212b;
+  --muted-foreground: #a5a0b1;
+  --subtle-foreground: #7d7889;
+
+  --primary: #edebf2;
+  --primary-foreground: #17151c;
+  --secondary: #26232e;
+  --secondary-foreground: #edebf2;
+  --accent: #26232e;
+  --accent-foreground: #edebf2;
+  --destructive: #f97066;
+  --border: #2b2833;
+  --border-strong: #3a3644;
+  --input: #3a3644;
+  --ring: #a993f2;
+  --brand: #b8a5f5;
+
+  --lilac: #b9a7ef;
+  --lilac-soft: #221e2d;
+  --lilac-ink: #cfc2ff;
+  --mint: #96cfa5;
+  --mint-soft: #1c2420;
+  --mint-ink: #aee2bb;
+  --peach: #e8bd8f;
+  --peach-soft: #26211d;
+  --peach-ink: #f3cfa6;
+  --sky: #93bde8;
+  --sky-soft: #1c222d;
+  --sky-ink: #b3d3f4;
+
+  --shadow-xs: 0 0 0 transparent;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 40px -8px rgb(0 0 0 / 0.5);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+
+  --color-lilac: var(--lilac);
+  --color-lilac-soft: var(--lilac-soft);
+  --color-lilac-ink: var(--lilac-ink);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-ink: var(--mint-ink);
+  --color-peach: var(--peach);
+  --color-peach-soft: var(--peach-soft);
+  --color-peach-ink: var(--peach-ink);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-sky-ink: var(--sky-ink);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+
+  /* Fonts are provided by next/font in the root layout. */
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-space-grotesk), var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme {
+  /* One radius scale: chips 6, controls 10, cards 16, feature panels 24. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  /* Type scale: 12 / 14 / 16 / 20 / 28 / 40. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 2.75rem;
+
+  /* Calm motion: 150–220 ms ease-out. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--lilac);
+    color: var(--stash-ink);
+  }
+
+  /* Crisp, consistent focus ring for every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer utilities {
+  /* Scrollbar that stays out of the way until the area is hovered. */
+  .scrollbar-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .scrollbar-quiet:hover,
+  .scrollbar-quiet:focus-within {
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}

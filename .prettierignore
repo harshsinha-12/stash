@@ -1,0 +1,14 @@
+# Legacy concept and docs are maintained separately.
+prototype/
+docs/
+README.md
+.claude/
+
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+next-env.d.ts

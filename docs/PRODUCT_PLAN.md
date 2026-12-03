@@ -48,6 +48,8 @@ Show a clearly labeled coming-soon assistant in navigation and dashboard, with C
 /dashboard, /library, /favorites, /queue, /rediscover, /courses, /collections/[id], /reminders, /analytics, /archive, /settings, /ask (coming soon), /u/[username], /u/[username]/[slug], /share/[token], /explore (later), login/signup/auth callback. Cmd/Ctrl+K search, Cmd/Ctrl+Shift+V quick-save (clipboard permission/fallback), N new, R random, G then H home, Esc close; disable single-key shortcuts while typing.
 
 ## Delivery roadmap
+Superseded as the execution plan by the stage-wise [roadmap](ROADMAP.md); kept for reference.
+
 Proposed seven-day target, not a verified estimate.
 1. Day 1: Next.js setup; Supabase schema and RLS; auth/onboarding; design tokens and app shell.
 2. Days 2–3: universal capture, OG enrichment and fallback jobs, resource CRUD, collection/tag/search, favorites/status, public shelf preview and publication.

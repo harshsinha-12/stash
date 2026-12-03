@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
+import { MobileAccount } from "@/components/shell/account";
 import { useCommandMenu } from "@/components/shell/command-menu-context";
 import { LogoMark, Wordmark } from "@/components/shell/logo";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -48,6 +49,7 @@ export function MobileHeader() {
           <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
         <ThemeToggle />
+        <MobileAccount />
       </div>
     </header>
   );

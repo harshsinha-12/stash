@@ -28,3 +28,6 @@ npm-debug.log*
 
 # Deployment
 .vercel
+
+# Playwright signed-in state (local test accounts)
+e2e/.auth/

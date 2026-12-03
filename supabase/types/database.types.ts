@@ -788,7 +788,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      username_status: { Args: { candidate: string }; Returns: string };
     };
     Enums: {
       activity_event_type:

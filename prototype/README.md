@@ -1,0 +1,3 @@
+# Interactive concept
+
+Requires Node.js compatible with Next.js 16. Run npm install then npm run dev. No Supabase project or API key required. This is a standalone prototype, not the production application; data resets on reload. Interactions: paste a URL, filter/search, toggle favorites and completion, random unread, preview visibility, public shelves, analytics and chat/voice teaser. Open links in a separate tab. Sharing is only a mock preview; no actual publication. Metadata is illustrative or URL-only; no network enrichment. No AI, mic access or external calls. Run npm run typecheck and npm run build after installing dependencies. No lockfile generated in this PR.

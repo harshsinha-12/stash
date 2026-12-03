@@ -13,7 +13,7 @@ npx supabase@latest test db          # pgTAP tests in tests/database
 npx supabase@latest db lint --schema public,private
 npx supabase@latest db advisors --type all
 npx supabase@latest gen types --lang typescript --schema public > supabase/types/database.types.ts
-npx oxfmt supabase/types/database.types.ts
+npx prettier --write supabase/types/database.types.ts   # repo Prettier config (CI runs format:check)
 npx supabase@latest stop
 ```
 

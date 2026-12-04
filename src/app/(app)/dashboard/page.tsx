@@ -10,6 +10,7 @@ import { StatGrid, StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { getLibraryCounts, listRecentResources, type LibraryCounts } from "@/lib/capture/service";
 import type { ResourceCard } from "@/lib/capture/types";
+import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 import { captureAction, retryEnrichmentAction, updateResourceAction } from "./actions";
@@ -22,6 +23,9 @@ export const maxDuration = 60;
 const EMPTY_COUNTS: LibraryCounts = { saved: 0, toExplore: 0, inProgress: 0, completed: 0 };
 
 async function loadDashboard(): Promise<{ recent: ResourceCard[]; counts: LibraryCounts }> {
+  // Without a session (or without a configured backend, e.g. at build time) the
+  // layout redirects to sign-in; there is nothing to load. Cached per request.
+  if (!(await getCurrentUser())) return { recent: [], counts: EMPTY_COUNTS };
   const supabase = await createClient();
   const [recent, counts] = await Promise.allSettled([
     listRecentResources(supabase, 12),

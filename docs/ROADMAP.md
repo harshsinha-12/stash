@@ -47,7 +47,7 @@ Stage 0 needs none and adds `.env.example` with names only. Each PR that introdu
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes; server-only, enrichment worker and cron only (bypasses RLS) | Supabase project settings (API Keys): `sb_secret_...` key or legacy `service_role` JWT |
 | `DATABASE_URL` | Yes; migrations only (`npm run db:push`), never read by the app | Supabase project > Connect > **Session pooler** (`postgres.<ref>@aws-0-<region>.pooler.supabase.com:5432`). The direct host is IPv6-only and the Transaction pooler (port 6543) is refused |
 | `SUPABASE_PROJECT_REF` | No; optional, for `supabase gen types --project-id` | Subdomain of the project URL |
-| `NEXT_PUBLIC_SITE_URL` | No | `http://localhost:3000` locally, production domain on Vercel; also add to Supabase Auth URL configuration |
+| `NEXT_PUBLIC_SITE_URL` | No | Production domain on Vercel; optional locally. When set, auth email and OAuth links use it instead of request headers. Also add it to Supabase Auth URL configuration |
 
 App code reads these only through `src/lib/env` (`public.ts` for `NEXT_PUBLIC_*`, `server.ts` for secrets), which validates them with Zod and names any missing or malformed variable without printing its value. `npm run db:push` refuses to run unless `DATABASE_URL` points at the Stash project.
 

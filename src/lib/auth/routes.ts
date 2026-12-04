@@ -56,12 +56,17 @@ export function safeNextPath(raw: string | null | undefined, fallback = HOME_PAT
   }
   if (url.origin !== "http://stash.invalid") return fallback;
 
+  // Parsing removes dot segments, so "/.//evil.example" becomes "//evil.example": a
+  // protocol-relative URL that leaves the site. Check what we return, not only the input.
+  const result = `${url.pathname}${url.search}${url.hash}`;
+  if (!result.startsWith("/") || result.startsWith("//")) return fallback;
+
   const path = normalize(url.pathname);
   if (routeAccess(path) === "guest" || path === "/auth" || path.startsWith("/auth/")) {
     return fallback;
   }
 
-  return `${url.pathname}${url.search}${url.hash}`;
+  return result;
 }
 
 /** `/login`, carrying where the visitor was headed unless it is the default. */

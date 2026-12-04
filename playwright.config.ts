@@ -52,6 +52,8 @@ export default defineConfig({
       ? `npm run start -- --hostname 127.0.0.1 --port ${PORT}`
       : `npm run build && npm run start -- --hostname 127.0.0.1 --port ${PORT}`,
     url: `${baseURL}/login`,
+    // Production builds with Supabase pin auth links to NEXT_PUBLIC_SITE_URL.
+    env: { NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || baseURL },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

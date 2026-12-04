@@ -74,6 +74,16 @@ test("guards private routes and returns to the requested page after sign-in", as
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 });
 
+test("signing in ignores an off-site destination", async ({ page, request }) => {
+  const user = testIdentity("offsite");
+  await signUpAndOnboard(page, request, user);
+  await signOutFromSettings(page);
+
+  await page.goto("/login?next=/.//evil.example");
+  await signInWithPassword(page, user.email, user.password);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/dashboard$/);
+});
+
 test("rejects a username someone else already has", async ({ page, request, browser }) => {
   const first = testIdentity("taken");
   await signUpAndOnboard(page, request, first);

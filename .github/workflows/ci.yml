@@ -106,6 +106,8 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$PUBLISHABLE_KEY"
             echo "MAILPIT_URL=${MAILPIT_URL:-http://127.0.0.1:54324}"
+            # Production builds with Supabase need the origin auth links point to (Playwright's).
+            echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100"
           } >> "$GITHUB_ENV"
 
       - name: Build

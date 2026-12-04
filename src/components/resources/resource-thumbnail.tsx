@@ -97,7 +97,9 @@ export function ResourceThumbnail({
           onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
           className={cn(
-            "absolute inset-0 size-full object-cover transition-opacity duration-300 ease-out",
+            "absolute inset-0 size-full object-cover transition-[opacity,filter] duration-300 ease-out",
+            // Publisher images are often white; soften them on dark cards until the card is in use.
+            "dark:brightness-90 dark:group-focus-within:brightness-100 dark:group-hover:brightness-100",
             imageVisible ? "opacity-100" : "opacity-0",
           )}
         />

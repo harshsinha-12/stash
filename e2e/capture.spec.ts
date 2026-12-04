@@ -59,7 +59,9 @@ test("pasted links become cards that fill in as their details arrive", async ({ 
   await members.getByRole("button", { name: /^Add details/ }).click();
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await dialog.getByLabel("Title").fill("Members-only field notes");
-  await dialog.getByRole("radio", { name: "Article", exact: true }).check();
+  // The radios are visually hidden inside chip labels; click the chip like a person would.
+  await dialog.getByText("Article", { exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "Article", exact: true })).toBeChecked();
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();

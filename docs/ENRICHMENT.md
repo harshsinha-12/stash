@@ -85,7 +85,8 @@ it came from (`og`, `twitter_card`, `json_ld`, `html`, `url`).
 
 `/api/jobs/enrichment` requires `Authorization: Bearer $CRON_SECRET` (constant-time
 check; secrets shorter than 32 characters count as unset) and processes up to
-~25 s of work per call.
+~25 s of work per call. The proxy treats `/api/jobs/*` as public (no sign-in
+redirect) because these callers have no session; the bearer check is the gate.
 
 ### Turning on the schedule (hosted project)
 

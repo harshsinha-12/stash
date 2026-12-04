@@ -611,6 +611,7 @@ export type Database = {
           id: string;
           last_opened_at: string | null;
           last_studied_at: string | null;
+          metadata_original: NonNullable<Json>;
           metadata_provenance: NonNullable<Json>;
           metadata_status: Database["public"]["Enums"]["metadata_status"];
           normalized_url: string;
@@ -643,6 +644,7 @@ export type Database = {
           id?: string;
           last_opened_at?: string | null;
           last_studied_at?: string | null;
+          metadata_original?: NonNullable<Json>;
           metadata_provenance?: NonNullable<Json>;
           metadata_status?: Database["public"]["Enums"]["metadata_status"];
           normalized_url: string;
@@ -674,6 +676,7 @@ export type Database = {
           id?: string;
           last_opened_at?: string | null;
           last_studied_at?: string | null;
+          metadata_original?: NonNullable<Json>;
           metadata_provenance?: NonNullable<Json>;
           metadata_status?: Database["public"]["Enums"]["metadata_status"];
           normalized_url?: string;
@@ -826,6 +829,7 @@ export type Database = {
           attempt: number;
           fields: Json;
           job_id: string;
+          originals?: Json;
           provenance: Json;
           status: Database["public"]["Enums"]["metadata_status"];
         };

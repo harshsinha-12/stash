@@ -1,16 +1,16 @@
 import { load, type CheerioAPI } from "cheerio";
 
-import { displayDomain } from "@/lib/capture/url";
-
 import { classify, classifyUrl, READABLE_TYPES } from "./classify";
 import { isLoginWall } from "./login-wall";
-import { cleanDate, cleanText, cleanUrl, durationToMinutes } from "./sanitize";
+import { cleanDate, cleanText, cleanUrl, durationToMinutes, truncateText } from "./sanitize";
+import { brandSiteName, knownSiteName, stripSiteFromTitle, tidyDescription } from "./tidy";
 import {
   FIELD_LIMITS,
   type ExtractedMetadata,
   type FieldSource,
   type MetadataField,
   type MetadataFields,
+  type OriginalField,
 } from "./types";
 
 /**
@@ -19,40 +19,8 @@ import {
  * Cards, JSON-LD and plain HTML, then values derived from the URL.
  */
 
-/** Site names for well-known platforms, used only when the page names none. */
-const KNOWN_SITES: Record<string, string> = {
-  "x.com": "X",
-  "twitter.com": "X",
-  "linkedin.com": "LinkedIn",
-  "youtube.com": "YouTube",
-  "youtu.be": "YouTube",
-  "github.com": "GitHub",
-  "gitlab.com": "GitLab",
-  "medium.com": "Medium",
-  "substack.com": "Substack",
-  "arxiv.org": "arXiv",
-  "reddit.com": "Reddit",
-  "instagram.com": "Instagram",
-  "facebook.com": "Facebook",
-  "threads.net": "Threads",
-  "news.ycombinator.com": "Hacker News",
-  "open.spotify.com": "Spotify",
-  "podcasts.apple.com": "Apple Podcasts",
-  "vimeo.com": "Vimeo",
-  "wikipedia.org": "Wikipedia",
-  "coursera.org": "Coursera",
-  "udemy.com": "Udemy",
-};
-
-function knownSiteName(host: string): string | null {
-  const domain = displayDomain(host);
-  for (const [suffix, name] of Object.entries(KNOWN_SITES)) {
-    if (domain === suffix || domain.endsWith(`.${suffix}`)) return name;
-  }
-  return null;
-}
-
-type Candidate<T> = { value: T | null; source: FieldSource };
+/** A field value, its source and, when tidying changed it, the text as the page had it. */
+type Candidate<T> = { value: T | null; source: FieldSource; raw?: string | null };
 
 function pick<T>(...candidates: Candidate<T>[]): Candidate<T> | null {
   return (
@@ -249,20 +217,29 @@ export type HtmlInput = {
   now?: number;
 };
 
+function isOriginalField(key: MetadataField): key is OriginalField {
+  return key === "title" || key === "description" || key === "site_name";
+}
+
 class FieldSet {
   readonly fields: Partial<MetadataFields> = {};
   readonly provenance: Partial<Record<MetadataField, FieldSource>> = {};
+  readonly originals: Partial<Record<OriginalField, string>> = {};
 
   set<K extends MetadataField>(key: K, candidate: Candidate<MetadataFields[K]> | null) {
     if (!candidate || candidate.value === null || candidate.value === undefined) return;
     this.fields[key] = candidate.value;
     this.provenance[key] = candidate.source;
+    if (candidate.raw && candidate.raw !== candidate.value && isOriginalField(key)) {
+      this.originals[key] = candidate.raw;
+    }
   }
 
   result(blocked: boolean): ExtractedMetadata {
     return {
       fields: this.fields,
       provenance: this.provenance,
+      originals: this.originals,
       status: this.fields.title && !blocked ? "ready" : "partial",
       blocked,
     };
@@ -301,20 +278,24 @@ export function extractFromHtml(input: HtmlInput): ExtractedMetadata {
     { value: htmlTitle, source: "html" },
   );
 
+  /** Tidied before it is cut, so a cut never leaves half a link behind. */
+  const describe = (value: unknown, source: FieldSource): Candidate<string> => {
+    const raw = cleanText(value, FIELD_LIMITS.description * 4);
+    const tidy = raw && tidyDescription(raw);
+    return {
+      value: tidy ? truncateText(tidy, FIELD_LIMITS.description) : null,
+      raw: raw && truncateText(raw, FIELD_LIMITS.description),
+      source,
+    };
+  };
   const description = pick(
-    { value: text(first(meta, "og:description"), FIELD_LIMITS.description), source: "og" },
-    {
-      value: text(first(meta, "twitter:description"), FIELD_LIMITS.description),
-      source: "twitter_card",
-    },
-    { value: text(ld && ldString(ld.description), FIELD_LIMITS.description), source: "json_ld" },
-    {
-      value: text(
-        first(meta, "description", "dc.description", "dcterms.abstract", "citation_abstract"),
-        FIELD_LIMITS.description,
-      ),
-      source: "html",
-    },
+    describe(first(meta, "og:description"), "og"),
+    describe(first(meta, "twitter:description"), "twitter_card"),
+    describe(ld && ldString(ld.description), "json_ld"),
+    describe(
+      first(meta, "description", "dc.description", "dcterms.abstract", "citation_abstract"),
+      "html",
+    ),
   );
 
   const wordCount = countWords(mainText($));
@@ -332,27 +313,30 @@ export function extractFromHtml(input: HtmlInput): ExtractedMetadata {
   const out = new FieldSet();
 
   // Site identity is safe to keep even on a login wall.
-  out.set(
-    "site_name",
-    pick(
-      { value: text(first(meta, "og:site_name"), FIELD_LIMITS.site_name), source: "og" },
-      {
-        value: text(
-          ld && isObject(ld.publisher) ? ldString(ld.publisher) : null,
-          FIELD_LIMITS.site_name,
-        ),
-        source: "json_ld",
-      },
-      {
-        value: text(
-          first(meta, "application-name", "apple-mobile-web-app-title"),
-          FIELD_LIMITS.site_name,
-        ),
-        source: "html",
-      },
-      { value: knownSiteName(final.hostname) ?? knownSiteName(requested.hostname), source: "url" },
-    ),
+  const pageSiteName = pick(
+    { value: text(first(meta, "og:site_name"), FIELD_LIMITS.site_name), source: "og" },
+    {
+      value: text(
+        ld && isObject(ld.publisher) ? ldString(ld.publisher) : null,
+        FIELD_LIMITS.site_name,
+      ),
+      source: "json_ld",
+    },
+    {
+      value: text(
+        first(meta, "application-name", "apple-mobile-web-app-title"),
+        FIELD_LIMITS.site_name,
+      ),
+      source: "html",
+    },
+    { value: knownSiteName(final.hostname) ?? knownSiteName(requested.hostname), source: "url" },
   );
+  const siteName: Candidate<string> | null = pageSiteName && {
+    value: brandSiteName(pageSiteName.value, final.hostname),
+    raw: pageSiteName.value,
+    source: pageSiteName.source,
+  };
+  out.set("site_name", siteName);
 
   const icon = iconCandidates($)
     .map((candidate) => url(candidate.href))
@@ -417,7 +401,19 @@ export function extractFromHtml(input: HtmlInput): ExtractedMetadata {
 
   if (blocked) return out.result(true);
 
-  out.set("title", title);
+  out.set(
+    "title",
+    title?.value
+      ? {
+          value: stripSiteFromTitle(title.value, {
+            siteNames: [pageSiteName?.value ?? null, siteName?.value ?? null],
+            host: final.hostname,
+          }),
+          raw: title.value,
+          source: title.source,
+        }
+      : null,
+  );
   out.set("description", description);
 
   out.set(

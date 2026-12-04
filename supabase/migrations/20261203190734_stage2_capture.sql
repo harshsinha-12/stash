@@ -13,8 +13,29 @@
 -- Every function here is SECURITY INVOKER with a pinned search_path.
 
 -- ---------------------------------------------------------------------------------------------
+-- The page's own wording. The worker tidies some text for display (short brand names, a title
+-- without the site's name in it, a description without shortened links); the page's original
+-- title, description and site name are kept here when tidying changed them, next to their source
+-- in metadata_provenance. Only the worker writes this column.
+-- ---------------------------------------------------------------------------------------------
+
+alter table public.resources
+  add column metadata_original jsonb not null default '{}'::jsonb,
+  add constraint resources_metadata_original_valid check (
+    jsonb_typeof(metadata_original) = 'object'
+    and not jsonb_path_exists(
+      metadata_original,
+      '$.keyvalue() ? (!(@.key like_regex "^(title|description|site_name)$") || @.value.type() != "string")'
+    )
+  );
+
+comment on column public.resources.metadata_original is
+  'Page text before display tidying, for title, description and site_name when it differed. Written by the enrichment worker only.';
+
+-- ---------------------------------------------------------------------------------------------
 -- Manual edits are authoritative: when a signed-in user sets a metadata field, its provenance
 -- becomes "manual". Worker (service_role) and migration (postgres) writes are not marked.
+-- Signed-in users cannot set metadata_original.
 -- ---------------------------------------------------------------------------------------------
 
 create function private.track_manual_metadata()
@@ -34,6 +55,8 @@ begin
   if current_user <> 'authenticated' then
     return new;
   end if;
+
+  new.metadata_original := case when tg_op = 'UPDATE' then old.metadata_original else '{}'::jsonb end;
 
   v_new := to_jsonb(new);
   v_old := case when tg_op = 'UPDATE' then to_jsonb(old) else null end;
@@ -58,7 +81,8 @@ revoke execute on function private.track_manual_metadata() from public, anon, au
 
 create trigger resources_track_manual_metadata
 before insert or update of
-  title, description, site_name, thumbnail_url, favicon_url, author, published_at, content_type, estimated_minutes
+  title, description, site_name, thumbnail_url, favicon_url, author, published_at, content_type, estimated_minutes,
+  metadata_original
 on public.resources
 for each row execute function private.track_manual_metadata();
 
@@ -359,14 +383,16 @@ comment on function public.claim_enrichment_jobs(integer, integer, uuid[]) is
   'Worker only. Lease up to batch_size due enrichment jobs (FOR UPDATE SKIP LOCKED).';
 
 -- Finish a leased job and merge its metadata into the resource. `fields` maps metadata columns to
--- values and `provenance` maps the same columns to their source. Fields the user edited
+-- values and `provenance` maps the same columns to their source. `originals` optionally holds the
+-- page's wording for tidied title/description/site_name values. Fields the user edited
 -- (provenance "manual") and null values are skipped. Returns false when the lease was lost.
 create function public.complete_enrichment_job(
   job_id uuid,
   attempt integer,
   fields jsonb,
   provenance jsonb,
-  status public.metadata_status
+  status public.metadata_status,
+  originals jsonb default '{}'::jsonb
 )
 returns boolean
 language plpgsql
@@ -381,6 +407,7 @@ declare
   v_user uuid;
   v_resource uuid;
   v_prov jsonb;
+  v_orig jsonb;
   v_apply jsonb := '{}'::jsonb;
   v_field text;
   v_value jsonb;
@@ -389,8 +416,9 @@ begin
   if status is null or status = 'pending' then
     raise exception 'status must be ready, partial or failed' using errcode = '22023';
   end if;
-  if jsonb_typeof(fields) is distinct from 'object' or jsonb_typeof(provenance) is distinct from 'object' then
-    raise exception 'fields and provenance must be JSON objects' using errcode = '22023';
+  if jsonb_typeof(fields) is distinct from 'object' or jsonb_typeof(provenance) is distinct from 'object'
+    or jsonb_typeof(coalesce(originals, '{}'::jsonb)) is distinct from 'object' then
+    raise exception 'fields, provenance and originals must be JSON objects' using errcode = '22023';
   end if;
 
   update public.enrichment_jobs j
@@ -405,7 +433,7 @@ begin
   end if;
 
   -- Lock the row so a concurrent user edit lands either before (and is preserved here) or after.
-  select r.metadata_provenance into v_prov
+  select r.metadata_provenance, r.metadata_original into v_prov, v_orig
   from public.resources r
   where r.user_id = v_user and r.id = v_resource
   for update;
@@ -427,6 +455,17 @@ begin
 
     v_apply := v_apply || jsonb_build_object(v_field, v_value);
     v_prov := v_prov || jsonb_build_object(v_field, v_source);
+    -- Keep the page's wording for a tidied value; drop a stale one when the value is untouched.
+    if v_field in ('title', 'description', 'site_name') then
+      if jsonb_typeof(originals -> v_field) = 'string' then
+        v_orig := v_orig || jsonb_build_object(
+          v_field,
+          left(originals ->> v_field, case v_field when 'description' then 5000 when 'title' then 500 else 200 end)
+        );
+      else
+        v_orig := v_orig - v_field;
+      end if;
+    end if;
   end loop;
 
   update public.resources r
@@ -440,6 +479,7 @@ begin
       content_type = case when v_apply ? 'content_type' then (v_apply ->> 'content_type')::public.content_type else r.content_type end,
       estimated_minutes = case when v_apply ? 'estimated_minutes' then (v_apply ->> 'estimated_minutes')::integer else r.estimated_minutes end,
       metadata_provenance = v_prov,
+      metadata_original = v_orig,
       metadata_status = complete_enrichment_job.status
   where r.user_id = v_user and r.id = v_resource;
 
@@ -447,7 +487,7 @@ begin
 end;
 $$;
 
-comment on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status) is
+comment on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status, jsonb) is
   'Worker only. Finish a leased job and merge metadata without overwriting manual edits.';
 
 -- Record a failed attempt. With `retry_in_seconds` the job is queued again after that delay unless
@@ -511,8 +551,8 @@ comment on function public.fail_enrichment_job(uuid, integer, text, integer) is
   'Worker only. Record a failed attempt: retry after a delay, or fail permanently and keep the URL card.';
 
 revoke execute on function public.claim_enrichment_jobs(integer, integer, uuid[]) from public, anon, authenticated;
-revoke execute on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status) from public, anon, authenticated;
+revoke execute on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status, jsonb) from public, anon, authenticated;
 revoke execute on function public.fail_enrichment_job(uuid, integer, text, integer) from public, anon, authenticated;
 grant execute on function public.claim_enrichment_jobs(integer, integer, uuid[]) to service_role;
-grant execute on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status) to service_role;
+grant execute on function public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status, jsonb) to service_role;
 grant execute on function public.fail_enrichment_job(uuid, integer, text, integer) to service_role;

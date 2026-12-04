@@ -75,6 +75,16 @@ of markup and control characters and length-capped; only `http(s)` image URLs on
 public hosts are kept. Page scripts are never executed. Each field records where
 it came from (`og`, `twitter_card`, `json_ld`, `html`, `url`).
 
+Text is then tidied for display (`src/lib/enrichment/tidy.ts`): well-known
+platforms get their short name ("X (formerly Twitter)" → "X"), a title loses the
+site's own name at its start or end ("GitHub - supabase/supabase: …" →
+"supabase/supabase: …", separators `-` `–` `—` `|` `·` `:`), and a description
+loses shortened or tracking links (t.co, bit.ly, lnkd.in…) with the emoji and
+ellipses around them, then is cut on a word boundary. When tidying changes a
+title, description or site name, the page's own wording is kept in
+`resources.metadata_original`, next to its source in `metadata_provenance`. Only
+the worker writes that column, and manually edited fields are never touched.
+
 ## What runs the worker
 
 | Trigger | When | Notes |

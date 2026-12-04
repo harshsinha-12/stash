@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(81);
 
 create schema tests;
 grant usage on schema tests to authenticated, service_role;
@@ -26,7 +26,7 @@ grant execute on function tests.job_of(text, uuid) to authenticated, service_rol
 -- A statement cannot see rows inserted by a function it calls, so capture results that a test
 -- joins against other tables are stored here first.
 create table tests.captured (normalized_url text, is_new boolean, job_id uuid);
-grant select, insert on tests.captured to authenticated;
+grant select, insert on tests.captured to authenticated, service_role;
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.test'),
@@ -46,13 +46,13 @@ select ok(
   'API roles cannot claim jobs'
 );
 select ok(
-  not has_function_privilege('authenticated', 'public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status)', 'execute')
+  not has_function_privilege('authenticated', 'public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status, jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.fail_enrichment_job(uuid, integer, text, integer)', 'execute'),
   'API roles cannot complete or fail jobs'
 );
 select ok(
   has_function_privilege('service_role', 'public.claim_enrichment_jobs(integer, integer, uuid[])', 'execute')
-  and has_function_privilege('service_role', 'public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status)', 'execute')
+  and has_function_privilege('service_role', 'public.complete_enrichment_job(uuid, integer, jsonb, jsonb, public.metadata_status, jsonb)', 'execute')
   and has_function_privilege('service_role', 'public.fail_enrichment_job(uuid, integer, text, integer)', 'execute'),
   'the worker (service role) can claim, complete and fail jobs'
 );
@@ -522,6 +522,78 @@ select results_eq(
   $$ values ('Fetched title', null::text, 7, '2026-11-30T10:00:00Z'::timestamptz, 'partial',
              '{"title": "json_ld", "thumbnail_url": "manual", "estimated_minutes": "html", "published_at": "og"}'::jsonb) $$,
   'a field the user cleared stays cleared; other fields and provenance are filled'
+);
+
+-- ---------------------------------------------------------------------------------------------
+-- Page wording kept next to tidied values (metadata_original)
+-- ---------------------------------------------------------------------------------------------
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000000a", "role": "authenticated"}';
+insert into tests.captured
+select normalized_url, is_new, job_id from public.capture_links(
+  '[{"url": "https://example.com/five", "normalized_url": "https://example.com/five", "domain": "example.com"}]'::jsonb
+);
+update public.resources
+set metadata_original = '{"title": "forged"}'::jsonb, description = 'My own notes'
+where normalized_url = 'https://example.com/five';
+select is(
+  (select metadata_original from public.resources where normalized_url = 'https://example.com/five'),
+  '{}'::jsonb,
+  'signed-in users cannot write the page wording'
+);
+
+reset role;
+set local role service_role;
+insert into tests.captured (job_id)
+select job_id from public.claim_enrichment_jobs(10, 120, array[tests.job_of('https://example.com/five')]);
+select ok(
+  public.complete_enrichment_job(
+    tests.job_of('https://example.com/five'), 1,
+    '{"title": "supabase/supabase", "description": "Tidied", "site_name": "X"}'::jsonb,
+    '{"title": "og", "description": "og", "site_name": "og"}'::jsonb,
+    'ready',
+    '{"title": "GitHub - supabase/supabase", "description": "Tidied 🌐 https://t.co/x", "site_name": "X (formerly Twitter)"}'::jsonb
+  ),
+  'a job completes with the page wording'
+);
+select results_eq(
+  $$ select title, description, site_name, metadata_original from public.resources
+     where user_id = '00000000-0000-4000-8000-00000000000a' and normalized_url = 'https://example.com/five' $$,
+  $$ values ('supabase/supabase', 'My own notes', 'X',
+             '{"title": "GitHub - supabase/supabase", "site_name": "X (formerly Twitter)"}'::jsonb) $$,
+  'the page wording is kept for tidied fields, never for a field the user edited'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000000a", "role": "authenticated"}';
+insert into tests.captured (job_id)
+select public.retry_enrichment(id) from public.resources where normalized_url = 'https://example.com/five';
+reset role;
+set local role service_role;
+insert into tests.captured (job_id)
+select job_id from public.claim_enrichment_jobs(10, 120, array[tests.job_of('https://example.com/five')]);
+select ok(
+  public.complete_enrichment_job(
+    tests.job_of('https://example.com/five'), 1,
+    '{"title": "supabase/supabase"}'::jsonb, '{"title": "og"}'::jsonb, 'ready'
+  ),
+  'a later job completes without page wording'
+);
+select is(
+  (select metadata_original from public.resources
+   where user_id = '00000000-0000-4000-8000-00000000000a' and normalized_url = 'https://example.com/five'),
+  '{"site_name": "X (formerly Twitter)"}'::jsonb,
+  'a value stored as the page had it drops its stale original'
+);
+
+reset role;
+select throws_ok(
+  $$ update public.resources set metadata_original = '{"author": "x"}'::jsonb
+     where user_id = '00000000-0000-4000-8000-00000000000a' and normalized_url = 'https://example.com/five' $$,
+  '23514', null, 'only title, description and site_name can have an original'
 );
 
 -- ---------------------------------------------------------------------------------------------

@@ -186,9 +186,10 @@ describe("extractFromHtml", () => {
       title: 'Grace Hopper on X: "The most dangerous phrase is: we\'ve always done it this way."',
       description: "The most dangerous phrase is: we've always done it this way.",
       thumbnail_url: "https://pbs.twimg.example/media/quote.jpg",
-      site_name: "X (formerly Twitter)",
+      site_name: "X",
       content_type: "social_post",
     });
+    expect(result.originals).toEqual({ site_name: "X (formerly Twitter)" });
   });
 
   it("leaves fields blank on X's generic logged-out shell", () => {
@@ -198,10 +199,7 @@ describe("extractFromHtml", () => {
     expect(result.fields.title).toBeUndefined();
     expect(result.fields.description).toBeUndefined();
     expect(result.fields.thumbnail_url).toBeUndefined();
-    expect(result.fields).toMatchObject({
-      content_type: "social_post",
-      site_name: "X (formerly Twitter)",
-    });
+    expect(result.fields).toMatchObject({ content_type: "social_post", site_name: "X" });
   });
 
   it("treats bot checks as blocked", () => {
@@ -252,6 +250,59 @@ describe("extractFromHtml", () => {
     expect(result.fields.description).toBe("Line one line two tabbed");
     expect(result.fields.site_name).toBeUndefined();
     expect(result.fields.thumbnail_url).toBe("https://cdn.relative.example/assets/cover.png");
+  });
+
+  it("tidies titles and descriptions and keeps the page's wording", () => {
+    const result = extractFromHtml({
+      html: `<html><head>
+        <title>supabase/supabase</title>
+        <meta property="og:site_name" content="GitHub">
+        <meta property="og:title" content="GitHub - supabase/supabase: The Postgres development platform.">
+        <meta property="og:description" content="The Postgres development platform. 🌐 https://t.co/kHsst88XA1 ⭐ https://bit.ly/3stars">
+      </head><body><main>${words(300)}</main></body></html>`,
+      requestedUrl: "https://github.com/supabase/supabase",
+      finalUrl: "https://github.com/supabase/supabase",
+      status: 200,
+    });
+    expect(result.fields).toMatchObject({
+      title: "supabase/supabase: The Postgres development platform.",
+      description: "The Postgres development platform.",
+      site_name: "GitHub",
+    });
+    expect(result.provenance).toMatchObject({ title: "og", description: "og", site_name: "og" });
+    expect(result.originals).toEqual({
+      title: "GitHub - supabase/supabase: The Postgres development platform.",
+      description:
+        "The Postgres development platform. 🌐 https://t.co/kHsst88XA1 ⭐ https://bit.ly/3stars",
+    });
+  });
+
+  it("skips a description that is only a short link", () => {
+    const result = extractFromHtml({
+      html: `<html><head>
+        <meta property="og:title" content="Release notes">
+        <meta property="og:description" content="🔗 https://lnkd.in/eQ3xYz">
+        <meta name="description" content="What shipped this week.">
+      </head><body><main>${words(300)}</main></body></html>`,
+      requestedUrl: "https://notes.example/releases",
+      finalUrl: "https://notes.example/releases",
+      status: 200,
+    });
+    expect(result.fields.description).toBe("What shipped this week.");
+    expect(result.provenance.description).toBe("html");
+    expect(result.originals).toEqual({});
+  });
+
+  it("still recognises a sign-in title before tidying it", () => {
+    const result = extractFromHtml({
+      html: `<html><head><title>Sign in | Acme</title><meta property="og:site_name" content="Acme"></head>
+        <body><form><input type="password"></form></body></html>`,
+      requestedUrl: "https://acme.example/docs/private",
+      finalUrl: "https://acme.example/login",
+      status: 200,
+    });
+    expect(result.blocked).toBe(true);
+    expect(result.fields.title).toBeUndefined();
   });
 
   it("does not add a reading time to short pages", () => {

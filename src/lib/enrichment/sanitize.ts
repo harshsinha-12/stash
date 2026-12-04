@@ -24,12 +24,15 @@ export function cleanText(value: unknown, max: number): string | null {
     .replace(INVISIBLE, "");
   text = text.replace(/\s+/g, " ").trim();
   if (!text || !/[\p{L}\p{N}]/u.test(text)) return null;
-  if (text.length > max) {
-    const cut = text.slice(0, max - 1);
-    const lastSpace = cut.lastIndexOf(" ");
-    text = `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:–—-]+$/, "")}…`;
-  }
-  return text;
+  return truncateText(text, max);
+}
+
+/** Cuts text to `max` characters on a word boundary, ending with "…". */
+export function truncateText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:–—-]+$/, "")}…`;
 }
 
 /**

@@ -33,6 +33,7 @@ export function createSupabaseEnrichmentStore(db: SupabaseClient<Database>): Enr
         fields: metadata.fields as Json,
         provenance: metadata.provenance as Json,
         status: metadata.status,
+        originals: metadata.originals as Json,
       });
       if (error) throw new Error(`complete_enrichment_job: ${error.code} ${error.message}`);
       return data === true;

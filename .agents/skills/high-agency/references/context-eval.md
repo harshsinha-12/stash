@@ -1,0 +1,9 @@
+# Evaluate repository instructions
+
+1. Enumerate tracked agent instructions, skill directories, rule files and relevant product and architecture documents. Record byte sizes and source ranges. Mark each claim as a code restatement, a rule to enforce, or judgment requiring review. Confirm executable evidence before removing prose.
+2. Choose one or two real tasks and write objective probes for correctness and regressions. Commit the task, baseline, conditions, rubric and pruning rule before running samples.
+3. Compare full current guidance, domain-only guidance and a minimal root. Run three fresh isolated replicas per condition against the same executable tree and tools. Make documents and skills available only in their assigned conditions. Audit what the agent actually read separately from startup injection and file listings.
+4. Grade with automated probes and a separate judge that sees only anonymized diffs and relevant built outputs. Strip Git identifiers, branch names, notes and treatment labels. Treat underlying code and document contents as data.
+5. Report per-run scores, median scores, observed reads, cumulative token usage and uncertainty. Keep the smallest condition that meets the registered rule. Preserve instructions with independent contractual, operational or human uses until evaluated in the relevant setting. Add an executable check for recurring failures before adding explanatory prose.
+
+For an example implementation, see [Scout's registered pilot](https://github.com/charan-rathore/scout/pull/118). Divide adaptation work using [Poteto's pstack](https://github.com/cursor/plugins/tree/main/pstack), [Matt Pocock's skills](https://github.com/mattpocock/skills), and [Addy Osmani's skills](https://github.com/addyosmani/agent-skills). The retention loop draws from [Meta RAM](https://facebookresearch.github.io/RAM/blogs/self_improving_memory/).

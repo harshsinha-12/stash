@@ -1,6 +1,7 @@
 import "server-only";
 
-import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { hasServiceRoleEnv } from "@/lib/env/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 import { createEnrichmentFetcher } from "./fetch-config";
 import { createSupabaseEnrichmentStore } from "./supabase-store";
@@ -10,7 +11,7 @@ import { runEnrichmentBatch, type BatchOptions, type BatchSummary } from "./work
 export function runEnrichment(options: BatchOptions = {}): Promise<BatchSummary> {
   return runEnrichmentBatch(
     {
-      store: createSupabaseEnrichmentStore(createServiceRoleClient()),
+      store: createSupabaseEnrichmentStore(createAdminClient()),
       fetcher: createEnrichmentFetcher(),
     },
     options,
@@ -24,7 +25,7 @@ export function runEnrichment(options: BatchOptions = {}): Promise<BatchSummary>
  */
 export async function kickEnrichment(jobIds: string[]): Promise<void> {
   if (jobIds.length === 0) return;
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!hasServiceRoleEnv()) return; // the scheduled worker picks these up later
   try {
     await runEnrichment({ onlyJobIds: jobIds.slice(0, 50), batchSize: 8, budgetMs: 25_000 });
   } catch (error) {

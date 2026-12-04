@@ -1,5 +1,6 @@
 import { verifyCronRequest } from "@/lib/enrichment/cron-auth";
 import { runEnrichment } from "@/lib/enrichment/run";
+import { hasServiceRoleEnv } from "@/lib/env/server";
 
 /**
  * Enrichment worker endpoint. Called every minute by Supabase Cron (pg_net)
@@ -15,6 +16,12 @@ async function handle(request: Request) {
   }
   if (auth !== "ok") {
     return Response.json({ error: "Unauthorized." }, { status: 401 });
+  }
+  if (!hasServiceRoleEnv()) {
+    return Response.json(
+      { error: "SUPABASE_SERVICE_ROLE_KEY is not configured." },
+      { status: 503 },
+    );
   }
 
   try {

@@ -1,12 +1,11 @@
 import { lookup } from "node:dns/promises";
 
 import { ALLOWED_PORTS } from "@/lib/capture/url";
+import { getEnrichmentTestHosts } from "@/lib/env/server";
 
 import { isPublicAddress } from "./ip-policy";
 import { safeFetch, type SafeFetchOptions } from "./safe-fetch";
 import type { Fetcher } from "./worker";
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 /**
  * Test-only escape hatch for the E2E fixture server. ENRICHMENT_TEST_HOSTS is a
@@ -14,11 +13,11 @@ type Env = Readonly<Record<string, string | undefined>>;
  * 127.0.0.1 and may be fetched on exactly that port; nothing else changes.
  *
  * Guard rails: only reserved `.test` names (RFC 6761, never resolvable on the
- * internet) are accepted, and the variable is ignored on Vercel.
+ * internet) are accepted, and the env module ignores the variable on Vercel.
  */
-export function parseTestHosts(value: string | undefined, env: Env = process.env) {
+export function parseTestHosts(value: string | undefined) {
   const hosts = new Map<string, string>();
-  if (!value || env.VERCEL) return hosts;
+  if (!value) return hosts;
   for (const entry of value.split(",")) {
     const match = /^([a-z0-9-]+(\.[a-z0-9-]+)*\.test):(\d{2,5})$/i.exec(entry.trim());
     if (match?.[1] && match[3]) hosts.set(match[1].toLowerCase(), match[3]);
@@ -28,8 +27,10 @@ export function parseTestHosts(value: string | undefined, env: Env = process.env
 
 let warned = false;
 
-export function enrichmentFetchOptions(env: Env = process.env): SafeFetchOptions {
-  const testHosts = parseTestHosts(env.ENRICHMENT_TEST_HOSTS, env);
+export function enrichmentFetchOptions(
+  testHostsValue: string | undefined = getEnrichmentTestHosts(),
+): SafeFetchOptions {
+  const testHosts = parseTestHosts(testHostsValue);
   if (testHosts.size === 0) return {};
 
   if (!warned) {
@@ -51,7 +52,9 @@ export function enrichmentFetchOptions(env: Env = process.env): SafeFetchOptions
   };
 }
 
-export function createEnrichmentFetcher(env: Env = process.env): Fetcher {
-  const options = enrichmentFetchOptions(env);
+export function createEnrichmentFetcher(
+  testHostsValue: string | undefined = getEnrichmentTestHosts(),
+): Fetcher {
+  const options = enrichmentFetchOptions(testHostsValue);
   return (url) => safeFetch(url, options);
 }

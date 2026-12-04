@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
+import { getEnrichmentTestHosts } from "@/lib/env/server";
+
 import { verifyCronRequest } from "./cron-auth";
 import { enrichmentFetchOptions, parseTestHosts } from "./fetch-config";
 import { SafeFetchError, type SafeFetchResponse } from "./safe-fetch";
@@ -378,21 +380,28 @@ describe("verifyCronRequest", () => {
 
 describe("ENRICHMENT_TEST_HOSTS", () => {
   it("only accepts .test names with a port, and never on Vercel", () => {
-    expect([...parseTestHosts("fixtures.test:8080, Blocked.TEST:8443", {})]).toEqual([
+    expect([...parseTestHosts("fixtures.test:8080, Blocked.TEST:8443")]).toEqual([
       ["fixtures.test", "8080"],
       ["blocked.test", "8443"],
     ]);
-    expect(parseTestHosts("example.com:8080,localhost:3000,fixtures.test", {}).size).toBe(0);
-    expect(parseTestHosts("fixtures.test:8080", { VERCEL: "1" }).size).toBe(0);
+    expect(parseTestHosts("example.com:8080,localhost:3000,fixtures.test").size).toBe(0);
+  });
+
+  it("is read through the env module, which ignores it on Vercel", () => {
+    vi.stubEnv("ENRICHMENT_TEST_HOSTS", " fixtures.test:8080 ");
+    expect(getEnrichmentTestHosts()).toBe("fixtures.test:8080");
+    vi.stubEnv("VERCEL", "1");
+    expect(getEnrichmentTestHosts()).toBeUndefined();
+    vi.unstubAllEnvs();
   });
 
   it("allows loopback only for the listed host and port", () => {
-    const options = enrichmentFetchOptions({ ENRICHMENT_TEST_HOSTS: "fixtures.test:8080" });
+    const options = enrichmentFetchOptions("fixtures.test:8080");
     expect(options.isAllowedAddress?.("127.0.0.1", "fixtures.test")).toBe(true);
     expect(options.isAllowedAddress?.("127.0.0.1", "other.test")).toBe(false);
     expect(options.isAllowedAddress?.("10.0.0.1", "fixtures.test")).toBe(false);
     expect(options.isAllowedPort?.("8080", "fixtures.test")).toBe(true);
     expect(options.isAllowedPort?.("9999", "fixtures.test")).toBe(false);
-    expect(enrichmentFetchOptions({})).toEqual({});
+    expect(enrichmentFetchOptions(undefined)).toEqual({});
   });
 });

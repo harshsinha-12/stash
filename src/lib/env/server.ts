@@ -48,3 +48,30 @@ export function requireServiceRoleEnv(): ServiceRoleEnv {
   if (!parsed.success) throw invalidVariables(parsed.error);
   return { url, serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY };
 }
+
+/** True when the service-role client can be created (both variables set and valid). */
+export function hasServiceRoleEnv(): boolean {
+  try {
+    requireServiceRoleEnv();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Bearer secret for the scheduled worker route (`/api/jobs/enrichment`).
+ * The route treats a missing or too-short value as "not configured".
+ */
+export function getCronSecret(): string | undefined {
+  return blankToUndefined(process.env.CRON_SECRET);
+}
+
+/**
+ * TEST ONLY: `name.test:port` hosts the enrichment fetcher may reach on
+ * 127.0.0.1 (the E2E fixture site). Always ignored on Vercel.
+ */
+export function getEnrichmentTestHosts(): string | undefined {
+  if (process.env.VERCEL) return undefined;
+  return blankToUndefined(process.env.ENRICHMENT_TEST_HOSTS);
+}

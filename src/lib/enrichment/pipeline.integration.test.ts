@@ -119,7 +119,7 @@ describe.skipIf(!enabled)("capture → enrichment pipeline (local Supabase)", ()
     const summary = await runEnrichmentBatch(
       {
         store: createSupabaseEnrichmentStore(admin),
-        fetcher: createEnrichmentFetcher({ ENRICHMENT_TEST_HOSTS: FIXTURE_HOST }),
+        fetcher: createEnrichmentFetcher(FIXTURE_HOST),
       },
       { onlyJobIds: outcome.jobIds },
     );

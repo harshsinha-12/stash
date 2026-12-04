@@ -54,6 +54,9 @@ paste ─▶ parse + normalize (browser and server) ─▶ capture_links RPC (RL
   changes as `manual` in `metadata_provenance`; the worker skips those fields,
   including ones the person cleared.
 - The worker functions are executable by `service_role` only.
+- **Limits on queued work** hold however a job is created (RPC or a direct API
+  insert): a trigger on `enrichment_jobs` allows at most 5 jobs per link per
+  hour and 200 per person per 10 minutes / 2,000 per day (SQLSTATE `SC429`).
 
 ### Fetching safely (`src/lib/enrichment/safe-fetch.ts`)
 

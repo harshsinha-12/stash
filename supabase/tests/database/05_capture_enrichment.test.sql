@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(81);
+select plan(84);
 
 create schema tests;
 grant usage on schema tests to authenticated, service_role;
@@ -595,6 +595,52 @@ select throws_ok(
      where user_id = '00000000-0000-4000-8000-00000000000a' and normalized_url = 'https://example.com/five' $$,
   '23514', null, 'only title, description and site_name can have an original'
 );
+
+-- ---------------------------------------------------------------------------------------------
+-- Limits hold for jobs inserted directly through the API, not only through the RPCs
+-- ---------------------------------------------------------------------------------------------
+
+reset role;
+-- /five already has 2 jobs this hour; 3 more (as the worker would leave them) makes 5.
+insert into public.enrichment_jobs (user_id, resource_id, state, finished_at)
+select r.user_id, r.id, 'succeeded', now() from public.resources r, generate_series(1, 3)
+where r.user_id = '00000000-0000-4000-8000-00000000000a' and r.normalized_url = 'https://example.com/five';
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000000a", "role": "authenticated"}';
+select throws_ok(
+  $$ insert into public.enrichment_jobs (user_id, resource_id)
+     select user_id, id from public.resources where normalized_url = 'https://example.com/five' $$,
+  'SC429', null, 'a direct insert cannot queue a sixth job for one link within an hour'
+);
+
+-- B has queued 200 jobs in the last 10 minutes (seeded as the worker would leave them).
+reset role;
+insert into public.resources (user_id, url, normalized_url, domain)
+select '00000000-0000-4000-8000-00000000000b', 'https://bulk.example/' || g, 'https://bulk.example/' || g, 'bulk.example'
+from generate_series(1, 200) g;
+insert into public.enrichment_jobs (user_id, resource_id, state, finished_at)
+select user_id, id, 'succeeded', now() from public.resources
+where user_id = '00000000-0000-4000-8000-00000000000b' and domain = 'bulk.example';
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000000b", "role": "authenticated"}';
+insert into public.resources (user_id, url, normalized_url, domain)
+values ('00000000-0000-4000-8000-00000000000b', 'https://direct.example/one', 'https://direct.example/one', 'direct.example');
+select throws_ok(
+  $$ insert into public.enrichment_jobs (user_id, resource_id)
+     select user_id, id from public.resources where normalized_url = 'https://direct.example/one' $$,
+  'SC429', null, 'a direct insert cannot queue more than 200 jobs per user in 10 minutes'
+);
+
+reset role;
+set local role service_role;
+select lives_ok(
+  $$ insert into public.enrichment_jobs (user_id, resource_id)
+     select user_id, id from public.resources where normalized_url = 'https://direct.example/one' $$,
+  'the worker''s own inserts are not limited'
+);
+reset role;
+update public.enrichment_jobs set state = 'succeeded', finished_at = now()
+where user_id = '00000000-0000-4000-8000-00000000000b' and state = 'queued';
 
 -- ---------------------------------------------------------------------------------------------
 -- Scheduler

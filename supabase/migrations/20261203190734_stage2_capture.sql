@@ -310,6 +310,64 @@ revoke execute on function public.retry_enrichment(uuid) from public, anon;
 grant execute on function public.retry_enrichment(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
+-- Limits on queued work. Stage 1a lets signed-in users insert their own enrichment jobs directly,
+-- and capture_links/retry_enrichment insert as the caller too, so the limits that bound what the
+-- worker fetches are enforced here, on every job a client creates: at most 5 per link per hour
+-- (as retry_enrichment) and 200 per user per 10 minutes / 2000 per day (above what the RPCs' own
+-- limits allow together). Worker and service-role inserts are not limited. Serialized per user
+-- with the same advisory lock as capture_links.
+-- ---------------------------------------------------------------------------------------------
+
+create function private.limit_enrichment_jobs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_recent integer;
+begin
+  if current_user <> 'authenticated' then
+    return new;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('stash.capture:' || new.user_id::text, 0));
+
+  select count(*) into v_recent
+  from public.enrichment_jobs j
+  where j.user_id = new.user_id and j.resource_id = new.resource_id
+    and j.created_at > now() - interval '1 hour';
+  if v_recent >= 5 then
+    raise exception 'This link was refreshed several times recently. Try again later.'
+      using errcode = 'SC429', hint = 'retry_after_seconds=3600';
+  end if;
+
+  select count(*) into v_recent
+  from public.enrichment_jobs j
+  where j.user_id = new.user_id and j.created_at > now() - interval '10 minutes';
+  if v_recent >= 200 then
+    raise exception 'Too many links are waiting for details. Try again shortly.'
+      using errcode = 'SC429', hint = 'retry_after_seconds=600';
+  end if;
+
+  select count(*) into v_recent
+  from public.enrichment_jobs j
+  where j.user_id = new.user_id and j.created_at > now() - interval '1 day';
+  if v_recent >= 2000 then
+    raise exception 'You''ve reached today''s limit for fetching link details. Try again tomorrow.'
+      using errcode = 'SC429', hint = 'retry_after_seconds=86400';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke execute on function private.limit_enrichment_jobs() from public, anon, authenticated;
+
+create trigger enrichment_jobs_limit_client_inserts
+before insert on public.enrichment_jobs
+for each row execute function private.limit_enrichment_jobs();
+
+-- ---------------------------------------------------------------------------------------------
 -- Worker functions (service role only).
 -- ---------------------------------------------------------------------------------------------
 

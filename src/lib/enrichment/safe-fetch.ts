@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction, type Socket } from "node:net";
-import type { Readable } from "node:stream";
+import { pipeline, type Readable } from "node:stream";
 import zlib from "node:zlib";
 
 import { ALLOWED_PORTS } from "@/lib/capture/url";
@@ -313,17 +313,21 @@ async function readBody(
   const encoding = String(response.headers["content-encoding"] ?? "identity")
     .trim()
     .toLowerCase();
-  let stream: Readable = response;
-  if (encoding === "gzip" || encoding === "x-gzip") {
-    stream = response.pipe(zlib.createGunzip());
-  } else if (encoding === "deflate") {
-    stream = response.pipe(zlib.createUnzip());
-  } else if (encoding === "br") {
-    stream = response.pipe(zlib.createBrotliDecompress());
-  } else if (encoding !== "identity" && encoding !== "") {
+  const decoder =
+    encoding === "gzip" || encoding === "x-gzip"
+      ? zlib.createGunzip()
+      : encoding === "deflate"
+        ? zlib.createUnzip()
+        : encoding === "br"
+          ? zlib.createBrotliDecompress()
+          : null;
+  if (!decoder && encoding !== "identity" && encoding !== "") {
     response.destroy();
     return null;
   }
+  // pipeline(), unlike pipe(), destroys the decoder when the response is cut off (by the
+  // timeout), so a stalled compressed body ends the loop below instead of hanging it.
+  const stream: Readable = decoder ? pipeline(response, decoder, () => {}) : response;
 
   const chunks: Buffer[] = [];
   let total = 0;

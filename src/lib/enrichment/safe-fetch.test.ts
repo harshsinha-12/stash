@@ -54,6 +54,14 @@ beforeAll(async () => {
         res.writeHead(200, { "content-type": "text/html" });
         res.write("<html><head>");
         return; // never ends
+      case "/hang-gzip": {
+        res.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip" });
+        const gzip = zlib.createGzip();
+        gzip.pipe(res);
+        gzip.write("<html><head><title>Partial</title>");
+        gzip.flush();
+        return; // never ends
+      }
       case "/pdf":
         res.writeHead(200, {
           "content-type": "application/pdf",
@@ -300,6 +308,15 @@ describe("safeFetch", () => {
     expect(response.truncated).toBe(true);
     expect(response.body?.toString()).toBe("<html><head>");
   });
+
+  it("keeps a partial head when a compressed body stalls past the time budget", async () => {
+    const response = await safeFetch(`http://site.test:${port}/hang-gzip`, {
+      ...options({ "site.test": ["127.0.0.1"] }),
+      timeoutMs: 300,
+    });
+    expect(response.truncated).toBe(true);
+    expect(response.body?.toString()).toBe("<html><head><title>Partial</title>");
+  }, 5_000);
 
   it("does not download non-HTML bodies", async () => {
     const response = await safeFetch(

@@ -103,7 +103,9 @@ export function ResourceCard({
         </h3>
 
         {resource.description ? (
-          <p className="mt-1 line-clamp-2 hidden text-sm text-muted-foreground sm:block">
+          // `sm:line-clamp-2`, not `line-clamp-2 sm:block`: `block` would undo
+          // the clamp's `-webkit-box` and show the whole description.
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:line-clamp-2">
             {resource.description}
           </p>
         ) : pending ? (

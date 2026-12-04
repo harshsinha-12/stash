@@ -39,6 +39,13 @@ describe("getRequestOrigin", () => {
     expect(await getRequestOrigin()).toBe("http://localhost:3000");
   });
 
+  it("refuses to trust request headers in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(getRequestOrigin()).rejects.toThrow(/^NEXT_PUBLIC_SITE_URL is not set/);
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://stash.example");
+    expect(await getRequestOrigin()).toBe("https://stash.example");
+  });
+
   it("never puts an unsafe destination in the callback URL", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://stash.example");
     expect(await callbackUrl("/.//evil.example", "signup")).toBe(

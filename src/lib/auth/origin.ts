@@ -3,7 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 
 import { AUTH_CALLBACK_PATH, safeNextPath } from "@/lib/auth/routes";
-import { getPublicEnv } from "@/lib/env/public";
+import { getPublicEnv, siteUrlRequiredError } from "@/lib/env/public";
 
 /**
  * The origin for links Supabase emails or redirects to (confirmations, magic
@@ -15,12 +15,14 @@ import { getPublicEnv } from "@/lib/env/public";
  * is ever widened. Set it to the exact origin people browse: PKCE needs the
  * callback on the host that started sign-in.
  *
- * Without it (local runs, CI, previews), the request's own origin is used and
- * Supabase Auth's allow list is the guard.
+ * In production it is required (this throws an `EnvError` naming it), so the
+ * header fallback below only runs in development and tests, where Supabase
+ * Auth's redirect allow list (exact hosts, no wildcard hosts) is the guard.
  */
 export async function getRequestOrigin(): Promise<string> {
   const site = getPublicEnv().siteUrl;
   if (site) return new URL(site).origin;
+  if (process.env.NODE_ENV === "production") throw siteUrlRequiredError();
 
   const h = await headers();
   const origin = h.get("origin");

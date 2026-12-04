@@ -38,15 +38,28 @@ export function routeAccess(pathname: string): RouteAccess {
   return "protected";
 }
 
+/** A path on this site: rooted, not protocol-relative, no backslashes or control characters. */
+function isSameSitePath(value: string): boolean {
+  return (
+    value.length <= 2048 &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
 /**
  * A same-site path to continue to after signing in. Anything that could
  * leave the site (absolute or protocol-relative URLs, backslash tricks,
  * control characters) or loop back into the auth screens falls back.
+ *
+ * The input and the parsed result are both checked: parsing removes dot
+ * segments, so "/.//evil.example" would otherwise come out as the
+ * protocol-relative "//evil.example".
  */
 export function safeNextPath(raw: string | null | undefined, fallback = HOME_PATH): string {
-  if (!raw || raw.length > 2048) return fallback;
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return fallback;
-  if (/[\u0000-\u001f\u007f]/.test(raw)) return fallback;
+  if (!raw || !isSameSitePath(raw)) return fallback;
 
   let url: URL;
   try {
@@ -56,10 +69,10 @@ export function safeNextPath(raw: string | null | undefined, fallback = HOME_PAT
   }
   if (url.origin !== "http://stash.invalid") return fallback;
 
-  // Parsing removes dot segments, so "/.//evil.example" becomes "//evil.example": a
-  // protocol-relative URL that leaves the site. Check what we return, not only the input.
   const result = `${url.pathname}${url.search}${url.hash}`;
-  if (!result.startsWith("/") || result.startsWith("//")) return fallback;
+  if (!isSameSitePath(result)) return fallback;
+  // Encoded slashes and backslashes never appear in app paths, and some layers decode them.
+  if (/%2f|%5c/i.test(url.pathname)) return fallback;
 
   const path = normalize(url.pathname);
   if (routeAccess(path) === "guest" || path === "/auth" || path.startsWith("/auth/")) {

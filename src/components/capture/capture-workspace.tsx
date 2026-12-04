@@ -18,7 +18,7 @@ import {
   withoutDrafts,
 } from "./capture-state";
 import { EditResourceDialog } from "./edit-resource-dialog";
-import { ResourceCard, type CardView } from "./resource-card";
+import { CaptureCard, type CardView } from "./capture-card";
 import { fetchResourceCards, usePendingRefresh } from "./use-pending-refresh";
 import { useQuickSave } from "./use-quick-save";
 
@@ -191,7 +191,7 @@ export function CaptureWorkspace({
               View library
             </Link>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <AnimatePresence initial={false}>
               {cards.map((card) => (
                 <motion.li
@@ -202,7 +202,7 @@ export function CaptureWorkspace({
                   exit={{ opacity: 0, transition: { duration: 0.12 } }}
                   className="flex"
                 >
-                  <ResourceCard
+                  <CaptureCard
                     card={card}
                     onEdit={(target) => {
                       setEditing(target);

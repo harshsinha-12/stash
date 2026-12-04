@@ -3,6 +3,8 @@
 import { CircleAlert, X } from "lucide-react";
 import * as React from "react";
 
+import { ResourceThumbnail } from "@/components/resources/resource-thumbnail";
+import { TYPE_META } from "@/components/resources/type-meta";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,9 +22,6 @@ import {
 } from "@/lib/capture/edit";
 import { CONTENT_TYPES, type ContentType, type ResourceCard } from "@/lib/capture/types";
 import { cn } from "@/lib/utils";
-
-import { ResourceThumbnail } from "./resource-thumbnail";
-import { TYPE_META } from "./type-meta";
 
 type FieldName = "title" | "thumbnailUrl" | "contentType";
 

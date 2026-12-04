@@ -153,3 +153,31 @@ export async function requestEnrichmentRetry(db: UserDb, id: string): Promise<Re
   console.error("retry_enrichment failed", { code: error.code, message: error.message });
   return { ok: false, error: "Couldn't refresh this link. Try again." };
 }
+
+export type LibraryCounts = {
+  saved: number;
+  toExplore: number;
+  inProgress: number;
+  completed: number;
+};
+
+type ResourceStatus = Database["public"]["Enums"]["resource_status"];
+
+/** Headline counts for the dashboard (archived links are left out). */
+export async function getLibraryCounts(db: UserDb): Promise<LibraryCounts> {
+  async function count(statuses: ResourceStatus[]) {
+    const { count: total, error } = await db
+      .from("resources")
+      .select("id", { count: "exact", head: true })
+      .in("status", statuses);
+    if (error) throw new Error(`Could not count links: ${error.message}`);
+    return total ?? 0;
+  }
+  const [saved, toExplore, inProgress, completed] = await Promise.all([
+    count(["saved", "queued", "in_progress", "completed"]),
+    count(["saved", "queued"]),
+    count(["in_progress"]),
+    count(["completed"]),
+  ]);
+  return { saved, toExplore, inProgress, completed };
+}

@@ -2,7 +2,7 @@ import type { CaptureResult, ResourceCard } from "@/lib/capture/types";
 import type { ParsedLink } from "@/lib/capture/url";
 import { classifyUrl } from "@/lib/enrichment/classify";
 
-import type { CardView } from "./resource-card";
+import type { CardView } from "./capture-card";
 
 /** An optimistic URL-only card, shown until the server confirms the save. */
 export function draftCard(link: ParsedLink, now = new Date()): CardView {

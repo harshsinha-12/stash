@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
 
+import { SidebarAccount } from "@/components/shell/account";
 import { useCommandMenu } from "@/components/shell/command-menu-context";
 import { LogoMark, Wordmark } from "@/components/shell/logo";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -106,7 +107,11 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-1 border-t border-border p-3 rail:flex-col">
+      <div className="shrink-0 border-t border-border px-3 pt-3">
+        <SidebarAccount />
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 px-3 pt-1 pb-3 rail:flex-col">
         <ThemeToggle showLabel className="min-w-0 flex-1 rail:hidden" />
         <ThemeToggle className="hidden rail:inline-flex" />
         <SidebarTooltip label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>

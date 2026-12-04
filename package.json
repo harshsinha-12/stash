@@ -25,11 +25,13 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types --lang typescript --schema public > supabase/types/database.types.ts && prettier --write --log-level warn supabase/types/database.types.ts",
     "db:types:check": "npm run db:types && git diff --exit-code -- supabase/types/database.types.ts",
-    "db:push": "node --env-file-if-exists=.env.local scripts/db-push.mjs"
+    "db:push": "node --env-file-if-exists=.env.local scripts/db-push.mjs",
+    "jobs:drain": "node --env-file-if-exists=.env.local scripts/drain-enrichment.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "cheerio": "1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.87.0",

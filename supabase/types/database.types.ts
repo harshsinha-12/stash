@@ -611,6 +611,7 @@ export type Database = {
           id: string;
           last_opened_at: string | null;
           last_studied_at: string | null;
+          metadata_original: NonNullable<Json>;
           metadata_provenance: NonNullable<Json>;
           metadata_status: Database["public"]["Enums"]["metadata_status"];
           normalized_url: string;
@@ -643,6 +644,7 @@ export type Database = {
           id?: string;
           last_opened_at?: string | null;
           last_studied_at?: string | null;
+          metadata_original?: NonNullable<Json>;
           metadata_provenance?: NonNullable<Json>;
           metadata_status?: Database["public"]["Enums"]["metadata_status"];
           normalized_url: string;
@@ -674,6 +676,7 @@ export type Database = {
           id?: string;
           last_opened_at?: string | null;
           last_studied_at?: string | null;
+          metadata_original?: NonNullable<Json>;
           metadata_provenance?: NonNullable<Json>;
           metadata_status?: Database["public"]["Enums"]["metadata_status"];
           normalized_url?: string;
@@ -788,6 +791,55 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      capture_links: {
+        Args: { links: Json };
+        Returns: {
+          author: string;
+          content_type: Database["public"]["Enums"]["content_type"];
+          created_at: string;
+          description: string;
+          domain: string;
+          estimated_minutes: number;
+          favicon_url: string;
+          id: string;
+          is_new: boolean;
+          job_id: string;
+          metadata_status: Database["public"]["Enums"]["metadata_status"];
+          normalized_url: string;
+          published_at: string;
+          site_name: string;
+          thumbnail_url: string;
+          title: string;
+          url: string;
+        }[];
+      };
+      claim_enrichment_jobs: {
+        Args: { batch_size?: number; lease_seconds?: number; only_job_ids?: string[] };
+        Returns: {
+          attempt: number;
+          job_id: string;
+          max_attempts: number;
+          resource_id: string;
+          url: string;
+          user_id: string;
+        }[];
+      };
+      complete_enrichment_job: {
+        Args: {
+          attempt: number;
+          fields: Json;
+          job_id: string;
+          originals?: Json;
+          provenance: Json;
+          status: Database["public"]["Enums"]["metadata_status"];
+        };
+        Returns: boolean;
+      };
+      fail_enrichment_job: {
+        Args: { attempt: number; error: string; job_id: string; retry_in_seconds?: number };
+        Returns: Database["public"]["Enums"]["job_state"];
+      };
+      retry_enrichment: { Args: { target_resource_id: string }; Returns: string };
       username_status: { Args: { candidate: string }; Returns: string };
     };
     Enums: {

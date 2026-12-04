@@ -15,6 +15,8 @@ export const AUTH_CALLBACK_PATH = "/auth/callback";
  * - `guest`: sign-in screens. Signed-in visitors are sent on to the app.
  * - `public`: anyone, signed in or not. Auth plumbing now; public profiles
  *   (`/u/<username>`) and shared shelves (`/share/<token>`) in Stage 5.
+ *   Scheduled job endpoints (`/api/jobs/*`) are called by Supabase Cron with
+ *   no session and check their own bearer secret, so they must not redirect.
  * - `protected`: everything else. Requires a session (and, inside the app,
  *   a finished profile).
  */
@@ -22,7 +24,7 @@ export type RouteAccess = "guest" | "public" | "protected";
 
 const GUEST_PATHS = new Set([LOGIN_PATH, SIGNUP_PATH, FORGOT_PASSWORD_PATH]);
 const PUBLIC_PATHS = new Set([RESET_PASSWORD_PATH]);
-const PUBLIC_PREFIXES = ["/auth", "/u", "/share"];
+const PUBLIC_PREFIXES = ["/auth", "/u", "/share", "/api/jobs"];
 
 function normalize(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;

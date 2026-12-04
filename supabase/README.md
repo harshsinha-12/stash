@@ -56,3 +56,7 @@ Anonymous visitors only read the sanitized projection: `published_profiles`, `pu
 `npm run db:push` applies `migrations/` to the hosted project through `DATABASE_URL` in `.env.local` (`npm run db:push -- --dry-run` previews). It refuses to run unless the URL is the Stash project's (ref `dobjhkwhlberfdwhzrir`) and not the Transaction pooler. The direct database host is IPv6-only, so use the Session pooler connection string. The hosted project runs Postgres 17, matching `db.major_version` in `config.jsonc`.
 
 Hosted Auth settings live in the dashboard (Authentication > URL Configuration): site URL, and the `/auth/callback` redirect URL for each origin the app runs on. Google and GitHub are enabled under Authentication > Providers.
+
+### Link enrichment schedule
+
+The Stage 2 migrations add a per-minute Supabase Cron job (`pg_cron` + `pg_net`) that calls the app's `/api/jobs/enrichment` route. It does nothing until two Vault secrets exist (`stash_site_url`, `stash_cron_secret`); setup, rotation and checks are in [docs/ENRICHMENT.md](../docs/ENRICHMENT.md#turning-on-the-schedule-hosted-project).

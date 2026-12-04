@@ -68,7 +68,8 @@ jobs:
 
   supabase:
     # Local Supabase in Docker: database tests (pgTAP), generated types, then
-    # the auth E2E suite (sign-up emails through Mailpit) against that stack.
+    # the auth and capture E2E suites (sign-up emails through Mailpit, link
+    # metadata from the local fixture site) against that stack.
     name: Database tests and auth E2E
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -102,10 +103,18 @@ jobs:
           # Values are local-only demo keys, but keep them out of the log anyway.
           set -a; . "$RUNNER_TEMP/supabase.env"; set +a
           echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "::add-mask::$SECRET_KEY"
+          cron_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$cron_secret"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$PUBLISHABLE_KEY"
             echo "MAILPIT_URL=${MAILPIT_URL:-http://127.0.0.1:54324}"
+            # The metadata worker (service role) and its route secret.
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SECRET_KEY"
+            echo "CRON_SECRET=$cron_secret"
+            # Capture E2E: saved links are fetched from the local fixture site.
+            echo "ENRICHMENT_TEST_HOSTS=fixtures.test:8080"
           } >> "$GITHUB_ENV"
 
       - name: Build
@@ -114,7 +123,7 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Auth end-to-end tests
+      - name: Auth and capture end-to-end tests
         run: npm run test:e2e
 
       - name: Upload Playwright report

@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { AUTH_STATE } from "./support/auth";
+
+// App-shell tests run as the onboarded account created by auth.setup.ts.
+test.use({ storageState: AUTH_STATE });
+
 const ROUTES = [
   { label: "Dashboard", path: "/dashboard", heading: "Stay curious." },
   { label: "Library", path: "/library", heading: "Library" },
@@ -104,7 +109,7 @@ test("collapsed sidebar is remembered without a layout shift", async ({ page, is
 });
 
 test("serves baseline security headers", async ({ request }) => {
-  const response = await request.get("/dashboard");
+  const response = await request.get("/login");
   expect(response.ok()).toBe(true);
   const headers = response.headers();
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");

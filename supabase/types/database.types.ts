@@ -836,6 +836,7 @@ export type Database = {
         Returns: Database["public"]["Enums"]["job_state"];
       };
       retry_enrichment: { Args: { target_resource_id: string }; Returns: string };
+      username_status: { Args: { candidate: string }; Returns: string };
     };
     Enums: {
       activity_event_type:

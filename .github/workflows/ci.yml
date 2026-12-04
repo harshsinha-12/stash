@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   verify:
+    # Builds with no secrets at all: the app must still build, keep private
+    # routes locked and explain the missing configuration.
     name: Lint, typecheck, test, build, E2E
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -51,13 +53,78 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: End-to-end smoke tests
+      - name: End-to-end tests without a backend
+        run: npm run test:e2e
+        env:
+          E2E_NO_BACKEND: "1"
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-no-backend
+          path: playwright-report/
+          retention-days: 7
+
+  supabase:
+    # Local Supabase in Docker: database tests (pgTAP), generated types, then
+    # the auth E2E suite (sign-up emails through Mailpit) against that stack.
+    name: Database tests and auth E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start local Supabase
+        run: npx supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+
+      - name: Database tests (pgTAP)
+        run: npm run db:test
+
+      - name: Generated types are up to date
+        run: npm run db:types:check
+
+      - name: Point the app at local Supabase
+        run: |
+          npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          # Values are local-only demo keys, but keep them out of the log anyway.
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$PUBLISHABLE_KEY"
+            echo "MAILPIT_URL=${MAILPIT_URL:-http://127.0.0.1:54324}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Auth end-to-end tests
         run: npm run test:e2e
 
       - name: Upload Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-report
+          name: playwright-report-auth
           path: playwright-report/
           retention-days: 7
+
+      - name: Stop local Supabase
+        if: ${{ always() }}
+        run: npx supabase stop --no-backup

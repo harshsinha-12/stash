@@ -1,23 +1,25 @@
 # Supabase database
 
-Schema, row level security and isolation tests for Stash (roadmap Stage 1a). The app-side auth and onboarding wiring is Stage 1b.
+Schema, row level security and isolation tests for Stash (roadmap Stage 1a), plus usernames for onboarding (Stage 1b).
 
 ## Local workflow
 
-Requires Docker. The CLI runs through `npx`, so nothing is installed globally.
+Requires Docker. The Supabase CLI is a pinned dev dependency, so nothing is installed globally.
 
 ```sh
-npx supabase@latest start            # local stack on 127.0.0.1:54321 (API) / :54322 (Postgres)
-npx supabase@latest db reset         # recreate the local database from migrations/
-npx supabase@latest test db          # pgTAP tests in tests/database
-npx supabase@latest db lint --schema public,private
-npx supabase@latest db advisors --type all
-npx supabase@latest gen types --lang typescript --schema public > supabase/types/database.types.ts
-npx prettier --write supabase/types/database.types.ts   # repo Prettier config (CI runs format:check)
-npx supabase@latest stop
+npx supabase start -x studio,edge-runtime,logflare,vector,imgproxy   # slim local stack (npm run db:start starts everything)
+npm run db:reset        # recreate the local database from migrations/
+npm run db:test         # pgTAP tests in tests/database
+npx supabase db lint --schema public,private
+npx supabase db advisors --type all
+npm run db:types        # regenerate types/database.types.ts (Prettier-formatted)
+npm run db:types:check  # CI: fails if the generated types are stale
+npm run db:stop
 ```
 
-Regenerate `types/database.types.ts` whenever a migration changes. New migrations go through `npx supabase@latest migration new <name>`.
+Regenerate the types whenever a migration changes. New migrations go through `npx supabase migration new <name>`.
+
+Email confirmation is on locally, as in the hosted project. Sign-up, magic-link and password-reset emails go to Mailpit at http://127.0.0.1:54324; the E2E suite reads them from there. Auth redirects are allowed only to `/auth/callback` on `localhost:3000`, `127.0.0.1:3000` and `127.0.0.1:3100` (Playwright).
 
 To try Google or GitHub sign-in locally, put `SUPABASE_AUTH_EXTERNAL_{GOOGLE,GITHUB}_{CLIENT_ID,SECRET}` in `supabase/.env` (gitignored) and set `enabled: true` for the provider in `config.jsonc`. Hosted projects configure providers in the dashboard.
 
@@ -26,8 +28,8 @@ To try Google or GitHub sign-in locally, put `SUPABASE_AUTH_EXTERNAL_{GOOGLE,GIT
 | Path | Contents |
 | --- | --- |
 | `config.jsonc` | Local stack config (CLI v3 format). Auth site URL `http://localhost:3000`, redirect `/auth/callback`. |
-| `migrations/` | Foundation (enums, profiles, preferences, signup hook), library, reminders/activity/jobs, publishing. |
-| `tests/database/` | pgTAP: schema and constraints, two-user isolation on every table, public projection and sharing. |
+| `migrations/` | Foundation (enums, profiles, preferences, signup hook), library, reminders/activity/jobs, publishing, usernames (reserved names, availability check). |
+| `tests/database/` | pgTAP: schema and constraints, two-user isolation on every table, public projection and sharing, usernames. |
 | `types/database.types.ts` | Generated TypeScript types for the `public` schema. |
 
 ## Security model
@@ -37,7 +39,9 @@ To try Google or GitHub sign-in locally, put `SUPABASE_AUTH_EXTERNAL_{GOOGLE,GIT
 - Grants are explicit. `anon` and `authenticated` lose Supabase's default grants (including `TRUNCATE`) and get back only what each table needs. `anon` can only `SELECT` the three projection tables.
 - `enrichment_jobs`: clients read and enqueue their own (`resource_id` only, via a column grant). Claiming, retries and results use the service role.
 - `activity_events` are append-only for clients (no `UPDATE`).
-- Functions live in the unexposed `private` schema with `search_path = ''`. Only the signup hook (`private.handle_new_user`) is `SECURITY DEFINER`, and `EXECUTE` is revoked from API roles.
+- Functions live in the unexposed `private` schema with `search_path = ''` and `EXECUTE` revoked from API roles. Two of them are `SECURITY DEFINER`: the signup hook (`private.handle_new_user`) and the profile validation trigger (`private.validate_profile`, which only checks `NEW` and needs the private reserved-name helper).
+- `public.username_status(candidate)` is the one function reachable through the Data API. It is `SECURITY DEFINER` so a signed-in user can ask whether a username is free without reading other profiles; it returns a single word (`available`, `current`, `taken`, `reserved` or `invalid`), refuses callers without a user id, and `anon` cannot call it.
+- Reserved usernames (app routes, auth words, brand and staff names) are rejected by the profiles trigger, so the rule holds for every client.
 
 ### Public sharing
 
@@ -49,4 +53,6 @@ Anonymous visitors only read the sanitized projection: `published_profiles`, `pu
 
 ## Remote project
 
-Migrations have only been applied locally. Before applying them to the hosted project, confirm its Postgres major version matches `db.major_version` (17) in `config.jsonc`. The direct database host is IPv6-only, so connect through the Session pooler connection string.
+`npm run db:push` applies `migrations/` to the hosted project through `DATABASE_URL` in `.env.local` (`npm run db:push -- --dry-run` previews). It refuses to run unless the URL is the Stash project's (ref `dobjhkwhlberfdwhzrir`) and not the Transaction pooler. The direct database host is IPv6-only, so use the Session pooler connection string. The hosted project runs Postgres 17, matching `db.major_version` in `config.jsonc`.
+
+Hosted Auth settings live in the dashboard (Authentication > URL Configuration): site URL, and the `/auth/callback` redirect URL for each origin the app runs on. Google and GitHub are enabled under Authentication > Providers.

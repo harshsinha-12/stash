@@ -42,13 +42,14 @@ Stage 0 needs none and adds `.env.example` with names only. Each PR that introdu
 
 | Variable | Secret? | Source |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project settings (Data API) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase project settings (API Keys): legacy `anon` key or newer `sb_publishable_...` key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes; server-only, enrichment worker and cron only (bypasses RLS) | Supabase project settings (API Keys): legacy `service_role` key or newer `sb_secret_...` key |
-| `SUPABASE_PROJECT_REF` | No | Subdomain of the project URL |
-| `SUPABASE_ACCESS_TOKEN` | Yes; CI migrations and type generation | Supabase account settings (Access Tokens) |
-| `SUPABASE_DB_PASSWORD` | Yes | Set at project creation; reset in project settings (Database) |
+| `NEXT_PUBLIC_SUPABASE_URL` | No | Supabase project settings (Data API); `http://127.0.0.1:54321` locally |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Supabase project settings (API Keys): `sb_publishable_...` key or legacy `anon` JWT. A secret key here fails the build |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes; server-only, enrichment worker and cron only (bypasses RLS) | Supabase project settings (API Keys): `sb_secret_...` key or legacy `service_role` JWT |
+| `DATABASE_URL` | Yes; migrations only (`npm run db:push`), never read by the app | Supabase project > Connect > **Session pooler** (`postgres.<ref>@aws-0-<region>.pooler.supabase.com:5432`). The direct host is IPv6-only and the Transaction pooler (port 6543) is refused |
+| `SUPABASE_PROJECT_REF` | No; optional, for `supabase gen types --project-id` | Subdomain of the project URL |
 | `NEXT_PUBLIC_SITE_URL` | No | `http://localhost:3000` locally, production domain on Vercel; also add to Supabase Auth URL configuration |
+
+App code reads these only through `src/lib/env` (`public.ts` for `NEXT_PUBLIC_*`, `server.ts` for secrets), which validates them with Zod and names any missing or malformed variable without printing its value. `npm run db:push` refuses to run unless `DATABASE_URL` points at the Stash project.
 
 Google and GitHub OAuth client ID/secret are configured in Supabase Dashboard > Authentication > Providers, not in app env. Create them in Google Cloud Console and GitHub Developer settings with callback `https://<project-ref>.supabase.co/auth/v1/callback`.
 

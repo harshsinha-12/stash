@@ -56,7 +56,7 @@ export function OrDivider() {
       <span className="h-px flex-1 bg-border" />
       <span
         aria-hidden="true"
-        className="font-mono text-[11px] font-medium tracking-[0.12em] text-subtle-foreground uppercase"
+        className="font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase"
       >
         or
       </span>

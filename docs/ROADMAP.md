@@ -49,7 +49,7 @@ Stage 0 needs none and adds `.env.example` with names only. Each PR that introdu
 | `SUPABASE_PROJECT_REF` | No; optional, for `supabase gen types --project-id` | Subdomain of the project URL |
 | `NEXT_PUBLIC_SITE_URL` | No | Production domain on Vercel. Required in production with Supabase (set at build time): auth email and OAuth links use it, never request headers. Optional for `npm run dev`. Also add it to Supabase Auth URL configuration |
 
-App code reads these only through `src/lib/env` (`public.ts` for `NEXT_PUBLIC_*`, `server.ts` for secrets), which validates them with Zod and names any missing or malformed variable without printing its value. `npm run db:push` refuses to run unless `DATABASE_URL` points at the Stash project.
+The [typed configuration modules](../src/lib/env) own parsing and error messages. The [migration entry point](../scripts/db-push.mjs) checks the target project before applying changes.
 
 Google and GitHub OAuth client ID/secret are configured in Supabase Dashboard > Authentication > Providers, not in app env. Create them in Google Cloud Console and GitHub Developer settings with callback `https://<project-ref>.supabase.co/auth/v1/callback`.
 

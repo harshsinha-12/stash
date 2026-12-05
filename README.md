@@ -14,6 +14,7 @@ Stage 1b: Supabase schema with row level security, email and OAuth sign-in, onbo
 | --- | --- |
 | [Product plan](docs/PRODUCT_PLAN.md) | Complete product scope, public sharing, AI roadmap |
 | [Roadmap](docs/ROADMAP.md) | Stage-wise delivery plan, exit criteria and environment variables |
+| [Agent context](evals/agent-context/README.md) | Context audit, project skill and blinded benchmark |
 | [Architecture](docs/ARCHITECTURE.md) | Stack, data model, security, enrichment and tests |
 | [Design system](docs/DESIGN.md) | Jellykit-inspired design and component inventory |
 | [Prototype](prototype/README.md) | Run the UI concept locally |

@@ -31,3 +31,6 @@ npm-debug.log*
 
 # Playwright signed-in state (local test accounts)
 e2e/.auth/
+
+# Agent evaluation helpers
+__pycache__/

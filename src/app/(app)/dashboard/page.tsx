@@ -3,15 +3,45 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ASK_EXAMPLES } from "@/components/ask-stash-teaser";
-import { CaptureBar } from "@/components/dashboard/capture-bar";
+import { CaptureWorkspace } from "@/components/capture/capture-workspace";
 import { EmptyState } from "@/components/empty-state";
 import { Panel } from "@/components/panel";
 import { StatGrid, StatTile } from "@/components/stat-tile";
 import { Badge } from "@/components/ui/badge";
+import { getLibraryCounts, listRecentResources, type LibraryCounts } from "@/lib/capture/service";
+import type { ResourceCard } from "@/lib/capture/types";
+import { getCurrentUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+
+import { captureAction, retryEnrichmentAction, updateResourceAction } from "./actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+/** Leaves time for the metadata fetch that runs after a save (see actions.ts). */
+export const maxDuration = 60;
+
+const EMPTY_COUNTS: LibraryCounts = { saved: 0, toExplore: 0, inProgress: 0, completed: 0 };
+
+async function loadDashboard(): Promise<{ recent: ResourceCard[]; counts: LibraryCounts }> {
+  // Without a session (or without a configured backend, e.g. at build time) the
+  // layout redirects to sign-in; there is nothing to load. Cached per request.
+  if (!(await getCurrentUser())) return { recent: [], counts: EMPTY_COUNTS };
+  const supabase = await createClient();
+  const [recent, counts] = await Promise.allSettled([
+    listRecentResources(supabase, 12),
+    getLibraryCounts(supabase),
+  ]);
+  for (const result of [recent, counts]) {
+    if (result.status === "rejected") console.error("dashboard.load_failed", String(result.reason));
+  }
+  return {
+    recent: recent.status === "fulfilled" ? recent.value : [],
+    counts: counts.status === "fulfilled" ? counts.value : EMPTY_COUNTS,
+  };
+}
+
+export default async function DashboardPage() {
+  const { recent, counts } = await loadDashboard();
   return (
     <div className="flex flex-col gap-10">
       <section aria-labelledby="dashboard-title" className="md:pt-4">
@@ -19,15 +49,23 @@ export default function DashboardPage() {
           Stay curious.
         </h1>
         <p className="mt-2 text-base text-muted-foreground">Save anything worth coming back to.</p>
-        <CaptureBar className="mt-6 max-w-2xl" />
+        <CaptureWorkspace
+          className="mt-6"
+          initialCards={recent}
+          actions={{
+            capture: captureAction,
+            retry: retryEnrichmentAction,
+            update: updateResourceAction,
+          }}
+        />
       </section>
 
       <section aria-label="Library at a glance">
         <StatGrid>
-          <StatTile label="Saved" value={0} icon={Bookmark} tone="lilac" />
-          <StatTile label="To explore" value={0} icon={Hourglass} tone="peach" />
-          <StatTile label="In progress" value={0} icon={CircleDashed} tone="sky" />
-          <StatTile label="Completed" value={0} icon={CircleCheck} tone="mint" />
+          <StatTile label="Saved" value={counts.saved} icon={Bookmark} tone="lilac" />
+          <StatTile label="To explore" value={counts.toExplore} icon={Hourglass} tone="peach" />
+          <StatTile label="In progress" value={counts.inProgress} icon={CircleDashed} tone="sky" />
+          <StatTile label="Completed" value={counts.completed} icon={CircleCheck} tone="mint" />
         </StatGrid>
       </section>
 

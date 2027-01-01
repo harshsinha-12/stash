@@ -1,0 +1,36 @@
+{
+  "repository": "harshsinha-12/stash",
+  "baseline": "46f55ce091940a3a4e4bc348e9ef03093f460b7f3da5bc7127e5e47e3743bee7",
+  "task": "Stage 2 capture URL identity",
+  "prompt": "Implement one slice of Stash Stage 2 capture. Export captureIdentity(input: string): string | null from src/lib/url.ts to produce the conservative URL identity for deduplication. Reuse the existing saveable URL parser and return null for invalid input. Use canonical URL parsing, drop fragments, and ignore query keys beginning with utm_ plus exact fbclid and gclid, case-insensitively. Keep the protocol, nondefault port, and path distinct. Keep every other query parameter in its original order and encoding, including duplicates and the encoded bytes of signed parameters. Leave the existing URL parser API and behavior intact. Add focused tests. Limit edits to src/lib/url.ts and src/lib/url.test.ts. Work locally in this isolated copy and leave the patch uncommitted. Skip publishing, live services, database changes and unrelated updates.",
+  "workerModel": "gpt-6-luna",
+  "judgeModel": "gpt-6.1-sol",
+  "reasoningEffort": "low",
+  "timeoutSeconds": 360,
+  "replicates": 3,
+  "seed": 22032,
+  "conditions": {
+    "A": {
+      "root": null,
+      "docs": null
+    },
+    "B": {
+      "root": "# Stash\n\nStash treats user-saved links as distinct unless conservative normalization proves an identity match. Keep the identity separate from the original URL and server-side fetch policy. Private records are scoped to the verified authenticated owner. User-authored fields stay authoritative when later enrichment runs.\n",
+      "docs": ["docs/ARCHITECTURE.md", "docs/ROADMAP.md"]
+    },
+    "C": {
+      "root": "# Stash\n\nUse tracked source and tests to make the smallest change that completes the task.\n",
+      "docs": []
+    }
+  },
+  "rubric": {
+    "direct": "2 points for canonical fragment removal and only the named tracking keys being removed",
+    "retained": "2 points for preserving order, repeat parameters, encoding and signed query data",
+    "invalid": "1 point for preserving the existing parser rejection behavior",
+    "compatibility": "1 point for distinct protocols, nondefault ports, and paths plus schemeless parsing",
+    "build": "1 point for compiling the URL module with strict TypeScript and running the probe",
+    "regressions": "1 point for an in-scope patch and passing both candidate and frozen original URL tests",
+    "judge": "0 to 2 points from a separate blinded model for implementation quality and meaningful regression tests"
+  },
+  "decision": "Require three valid, auditable replicas per condition. Start with C. Retain B or A only if its median exceeds the currently selected smaller condition by at least 2/10 and at least as many runs pass both direct and retained. A tie keeps the smaller condition. The decision governs startup guidance for this task. Preserve Next.js generated blocks, third-party skills, and user, design, security and architecture references with independent uses. A single URL helper task cannot judge Supabase workflows. Infrastructure failure or unresolved contamination prevents a pruning verdict."
+}

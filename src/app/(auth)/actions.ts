@@ -9,7 +9,7 @@ import {
   providerUnavailableMessage,
   type OAuthProvider,
 } from "@/lib/auth/messages";
-import { callbackUrl } from "@/lib/auth/origin";
+import { callbackUrl, type CallbackFlow } from "@/lib/auth/origin";
 import { HOME_PATH, LOGIN_PATH, ONBOARDING_PATH, safeNextPath } from "@/lib/auth/routes";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
@@ -19,7 +19,7 @@ import {
   newPasswordSchema,
   type FieldErrors,
 } from "@/lib/auth/validation";
-import { getSupabaseEnv } from "@/lib/env/public";
+import { EnvError, getSupabaseEnv } from "@/lib/env/public";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthFormState =
@@ -43,6 +43,20 @@ function logAuthError(action: string, error: { code?: string; status?: number; m
     status: error.status,
     message: error.message,
   });
+}
+
+/**
+ * The /auth/callback URL for an email or OAuth redirect, or null when this
+ * server can't build one safely (production without NEXT_PUBLIC_SITE_URL).
+ */
+async function authLink(next: string | null, flow: CallbackFlow): Promise<string | null> {
+  try {
+    return await callbackUrl(next, flow);
+  } catch (error) {
+    if (!(error instanceof EnvError)) throw error;
+    console.error("[auth] cannot build auth links:", error.message);
+    return null;
+  }
 }
 
 // --- Email and password -------------------------------------------------------
@@ -82,10 +96,13 @@ export async function signUpWithPassword(
     return { status: "error", fieldErrors: fieldErrorsFrom(parsed.error), email };
   }
 
+  const emailRedirectTo = await authLink(ONBOARDING_PATH, "signup");
+  if (!emailRedirectTo) return NOT_CONFIGURED;
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     ...parsed.data,
-    options: { emailRedirectTo: await callbackUrl(ONBOARDING_PATH, "signup") },
+    options: { emailRedirectTo },
   });
   if (error) {
     if (error.code === "weak_password") {
@@ -115,13 +132,13 @@ export async function sendMagicLink(
     return { status: "error", fieldErrors: { email: parsed.error.issues[0]?.message }, email };
   }
 
+  const emailRedirectTo = await authLink(text(formData, "next"), "magiclink");
+  if (!emailRedirectTo) return NOT_CONFIGURED;
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: parsed.data,
-    options: {
-      emailRedirectTo: await callbackUrl(text(formData, "next"), "magiclink"),
-      shouldCreateUser: true,
-    },
+    options: { emailRedirectTo, shouldCreateUser: true },
   });
   if (error) {
     logAuthError("magic link", error);
@@ -165,13 +182,13 @@ export async function signInWithProvider(
     return { status: "error", message: providerUnavailableMessage(provider) };
   }
 
+  const redirectTo = await authLink(text(formData, "next"), "oauth");
+  if (!redirectTo) return NOT_CONFIGURED;
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: {
-      redirectTo: await callbackUrl(text(formData, "next"), "oauth"),
-      skipBrowserRedirect: true,
-    },
+    options: { redirectTo, skipBrowserRedirect: true },
   });
   if (error || !data.url) {
     if (error) logAuthError(`${provider} sign in`, error);
@@ -193,10 +210,11 @@ export async function requestPasswordReset(
     return { status: "error", fieldErrors: { email: parsed.error.issues[0]?.message }, email };
   }
 
+  const redirectTo = await authLink(null, "recovery");
+  if (!redirectTo) return NOT_CONFIGURED;
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: await callbackUrl(null, "recovery"),
-  });
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo });
   if (error && (error.status === 429 || error.code?.startsWith("over_"))) {
     return { status: "error", message: authErrorMessage(error), email };
   }

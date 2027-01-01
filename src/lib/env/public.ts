@@ -4,6 +4,8 @@
  *
  * Supabase is optional. With neither variable set the app still builds and
  * runs: auth screens explain what is missing and private routes stay locked.
+ * With Supabase on, production servers also need NEXT_PUBLIC_SITE_URL (see
+ * `siteUrlRequiredError`).
  * A half-set or malformed value is a configuration mistake and throws an
  * `EnvError` naming the variable (never its value), failing the build early.
  *
@@ -99,4 +101,18 @@ export function requireSupabaseEnv(): SupabaseEnv {
   const env = getSupabaseEnv();
   if (!env) throw new SupabaseNotConfiguredError();
   return env;
+}
+
+/**
+ * Production servers with Supabase must pin the origin auth email and OAuth
+ * links point to; only development falls back to request headers. Enforced
+ * whenever a link is built (src/lib/auth/origin.ts), where the auth actions
+ * turn it into a "not set up" message. Not enforced when the config loads,
+ * so `next typegen` and builds keep working.
+ */
+export function siteUrlRequiredError(): EnvError {
+  return missingVariables(
+    ["NEXT_PUBLIC_SITE_URL"],
+    "Production servers with Supabase need it: auth email and OAuth links point to this origin, never to request headers.",
+  );
 }

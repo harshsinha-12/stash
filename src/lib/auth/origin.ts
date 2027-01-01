@@ -3,15 +3,27 @@ import "server-only";
 import { headers } from "next/headers";
 
 import { AUTH_CALLBACK_PATH, safeNextPath } from "@/lib/auth/routes";
-import { getPublicEnv } from "@/lib/env/public";
+import { getPublicEnv, siteUrlRequiredError } from "@/lib/env/public";
 
 /**
- * The origin the visitor is using, for links Supabase emails or redirects to.
- * PKCE needs the callback on the same host that started sign-in, so the
- * request's own origin wins; NEXT_PUBLIC_SITE_URL is the fallback. Supabase
- * Auth only redirects to URLs on its allow list either way.
+ * The origin for links Supabase emails or redirects to (confirmations, magic
+ * links, password resets, OAuth).
+ *
+ * NEXT_PUBLIC_SITE_URL wins when it is set, so request headers (`Origin`,
+ * `X-Forwarded-Host`) can never choose where a reset link points; that keeps
+ * reset-link poisoning off the table even if the Supabase redirect allow list
+ * is ever widened. Set it to the exact origin people browse: PKCE needs the
+ * callback on the host that started sign-in.
+ *
+ * In production it is required (this throws an `EnvError` naming it), so the
+ * header fallback below only runs in development and tests, where Supabase
+ * Auth's redirect allow list (exact hosts, no wildcard hosts) is the guard.
  */
 export async function getRequestOrigin(): Promise<string> {
+  const site = getPublicEnv().siteUrl;
+  if (site) return new URL(site).origin;
+  if (process.env.NODE_ENV === "production") throw siteUrlRequiredError();
+
   const h = await headers();
   const origin = h.get("origin");
   if (origin && /^https?:\/\/[^/]+$/.test(origin)) return origin;
@@ -22,7 +34,7 @@ export async function getRequestOrigin(): Promise<string> {
     return `${proto}://${host}`;
   }
 
-  return getPublicEnv().siteUrl ?? "http://localhost:3000";
+  return "http://localhost:3000";
 }
 
 export type CallbackFlow = "signup" | "magiclink" | "recovery" | "oauth";

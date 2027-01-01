@@ -108,6 +108,18 @@ test("collapsed sidebar is remembered without a layout shift", async ({ page, is
   await expect(page.locator("html")).not.toHaveAttribute("data-sidebar", "collapsed");
 });
 
+test("sign-in links never send a signed-in visitor off-site", async ({ page }) => {
+  for (const next of [
+    "/.//evil.example",
+    "/..//evil.example",
+    "/%2e//evil.example",
+    "//evil.example",
+  ]) {
+    await page.goto(`/login?next=${next}`);
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/dashboard$/);
+  }
+});
+
 test("serves baseline security headers", async ({ request }) => {
   const response = await request.get("/login");
   expect(response.ok()).toBe(true);

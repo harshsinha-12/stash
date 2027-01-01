@@ -115,6 +115,8 @@ jobs:
             echo "CRON_SECRET=$cron_secret"
             # Capture E2E: saved links are fetched from the local fixture site.
             echo "ENRICHMENT_TEST_HOSTS=fixtures.test:8080"
+            # Production builds with Supabase need the origin auth links point to (Playwright's).
+            echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100"
           } >> "$GITHUB_ENV"
 
       - name: Build

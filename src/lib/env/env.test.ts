@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EnvError, getPublicEnv, requireSupabaseEnv, SupabaseNotConfiguredError } from "./public";
+import {
+  EnvError,
+  getPublicEnv,
+  requireSupabaseEnv,
+  siteUrlRequiredError,
+  SupabaseNotConfiguredError,
+} from "./public";
 import { requireServiceRoleEnv } from "./server";
 import { supabaseKeyKind } from "./shared";
 
@@ -113,6 +119,13 @@ describe("getPublicEnv", () => {
 
     setEnv({ [KEY_VAR]: PUBLISHABLE });
     expect(errorOf(getPublicEnv).message).toMatch(/^NEXT_PUBLIC_SUPABASE_URL is not set/);
+  });
+
+  it("does not demand a site URL at build time (typegen and builds stay usable)", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    setEnv({ [URL_VAR]: "http://127.0.0.1:54321", [KEY_VAR]: PUBLISHABLE });
+    expect(getPublicEnv().siteUrl).toBeNull();
+    expect(siteUrlRequiredError().message).toMatch(/^NEXT_PUBLIC_SITE_URL is not set/);
   });
 
   it("requireSupabaseEnv names both variables when Supabase is off", () => {

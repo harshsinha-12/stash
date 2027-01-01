@@ -59,7 +59,7 @@ export function SidebarAccount() {
           @{account.username}
         </span>
         {account.email ? (
-          <span className="mt-0.5 block truncate text-xs leading-4 text-subtle-foreground">
+          <span className="mt-0.5 block truncate text-xs leading-4 text-muted-foreground">
             {account.email}
           </span>
         ) : null}

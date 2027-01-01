@@ -1,0 +1,191 @@
+{
+  "task": "Stage 2 capture URL identity",
+  "baseline": "46f55ce091940a3a4e4bc348e9ef03093f460b7f3da5bc7127e5e47e3743bee7",
+  "registration": "cc3cbc579352e30b0b782e91094b1b6cce809296fd8006916be6f1a7e231e4a0",
+  "worker": "gpt-6-luna",
+  "judge": "gpt-6.1-sol",
+  "selected": "C",
+  "conditions": {
+    "A": {
+      "median": 7,
+      "critical": 1,
+      "completed": 3,
+      "medianInputTokens": 107362,
+      "docBytes": 121364,
+      "rootBytes": 1028
+    },
+    "B": {
+      "median": 10,
+      "critical": 3,
+      "completed": 3,
+      "medianInputTokens": 103314,
+      "docBytes": 15738,
+      "rootBytes": 322
+    },
+    "C": {
+      "median": 9,
+      "critical": 2,
+      "completed": 3,
+      "medianInputTokens": 74073,
+      "docBytes": 91,
+      "rootBytes": 91
+    }
+  },
+  "inventory": {
+    "files": 48,
+    "bytes": 121364,
+    "triageUnits": {
+      "judgment": 842,
+      "mechanical": 8,
+      "restates": 4
+    },
+    "observedSupplementalReads": []
+  },
+  "runs": [
+    {
+      "sample": 1,
+      "condition": "C",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 10,
+      "inputTokens": 74073,
+      "reads": []
+    },
+    {
+      "sample": 2,
+      "condition": "B",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 10,
+      "inputTokens": 103314,
+      "reads": []
+    },
+    {
+      "sample": 3,
+      "condition": "A",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 0,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 1,
+      "total": 7,
+      "inputTokens": 138520,
+      "reads": []
+    },
+    {
+      "sample": 4,
+      "condition": "C",
+      "probes": {
+        "build": 1,
+        "regressions": 0,
+        "direct": 0,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 1,
+      "total": 6,
+      "inputTokens": 243274,
+      "reads": []
+    },
+    {
+      "sample": 5,
+      "condition": "B",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 10,
+      "inputTokens": 72996,
+      "reads": []
+    },
+    {
+      "sample": 6,
+      "condition": "A",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 0,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 1,
+      "total": 7,
+      "inputTokens": 68164,
+      "reads": []
+    },
+    {
+      "sample": 7,
+      "condition": "C",
+      "probes": {
+        "build": 1,
+        "regressions": 0,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 9,
+      "inputTokens": 58380,
+      "reads": []
+    },
+    {
+      "sample": 8,
+      "condition": "B",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 10,
+      "inputTokens": 117163,
+      "reads": []
+    },
+    {
+      "sample": 9,
+      "condition": "A",
+      "probes": {
+        "build": 1,
+        "regressions": 1,
+        "direct": 2,
+        "retained": 2,
+        "invalid": 1,
+        "compatibility": 1
+      },
+      "judge": 2,
+      "total": 10,
+      "inputTokens": 107362,
+      "reads": []
+    }
+  ],
+  "limits": "One local URL helper task. All full-context workers consulted installed Next.js docs. The framework-managed root and vendor skills remain intact. The new high-agency skill was outside the frozen treatments."
+}

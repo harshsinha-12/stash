@@ -59,7 +59,7 @@ function InputGroup({
       )}
     >
       {prefix ? (
-        <span className="flex h-full shrink-0 items-center pr-0.5 pl-3 text-base text-subtle-foreground select-none md:text-sm">
+        <span className="flex h-full shrink-0 items-center pr-0.5 pl-3 text-base text-muted-foreground select-none md:text-sm">
           {prefix}
         </span>
       ) : null}

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * GET /api/resources?ids=a,b,c — the current cards for up to 50 (MAX_LINKS_PER_CAPTURE) of the
+ * GET /api/resources?ids=a,b,c returns the current cards for up to 50 (MAX_LINKS_PER_CAPTURE) of the
  * signed-in person's links. Used by the capture view to refresh cards while
  * their metadata is fetched (a GET, not a Server Action, so polling never
  * queues behind other actions). RLS limits results to the caller's rows.

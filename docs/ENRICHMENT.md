@@ -57,6 +57,18 @@ paste ─▶ parse + normalize (browser and server) ─▶ capture_links RPC (RL
 - **Limits on queued work** hold however a job is created (RPC or a direct API
   insert): a trigger on `enrichment_jobs` allows at most 5 jobs per link per
   hour and 200 per person per 10 minutes / 2,000 per day (SQLSTATE `SC429`).
+  The per-person windows count an append-only ledger (`private.enrichment_job_ledger`),
+  so deleting links, which cascades to their jobs, does not reset them.
+  The guarantees, each covered by pgTAP:
+  - Signed-in users can only `select` jobs and `insert (user_id, resource_id)`.
+    They cannot update or delete a job, so they cannot re-queue work, reset
+    `attempts`, `next_run_at` or the lease, or delete and re-insert around the
+    per-link window.
+  - Nothing creates a job from a link insert. The only job inserts are in
+    `capture_links` and `retry_enrichment`, so a link inserted directly has no
+    job, and the worker claims jobs only, never bare links.
+  - Whatever a link's URL, `safeFetch` applies the same scheme, port, host and
+    public-address checks on every request and redirect.
 
 ### Fetching safely (`src/lib/enrichment/safe-fetch.ts`)
 
@@ -81,7 +93,7 @@ it came from (`og`, `twitter_card`, `json_ld`, `html`, `url`).
 Text is then tidied for display (`src/lib/enrichment/tidy.ts`): well-known
 platforms get their short name ("X (formerly Twitter)" → "X"), a title loses the
 site's own name at its start or end ("GitHub - supabase/supabase: …" →
-"supabase/supabase: …", separators `-` `–` `—` `|` `·` `:`), and a description
+"supabase/supabase: …", hyphen, en and em dashes, `|`, `·` and `:` as separators), and a description
 loses shortened or tracking links (t.co, bit.ly, lnkd.in…) with the emoji and
 ellipses around them, then is cut on a word boundary. When tidying changes a
 title, description or site name, the page's own wording is kept in

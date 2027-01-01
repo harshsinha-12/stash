@@ -316,17 +316,40 @@ grant execute on function public.retry_enrichment(uuid) to authenticated;
 -- (as retry_enrichment) and 200 per user per 10 minutes / 2000 per day (above what the RPCs' own
 -- limits allow together). Worker and service-role inserts are not limited. Serialized per user
 -- with the same advisory lock as capture_links.
+--
+-- The per-user windows count an append-only ledger, not the job rows: deleting a resource removes
+-- its jobs (cascade), which would otherwise hand the user a fresh window. Clients can neither read
+-- nor write the ledger (private schema, RLS on, no policies); only this trigger does.
+-- Clients have no UPDATE or DELETE on enrichment_jobs and can insert only (user_id, resource_id),
+-- so they cannot re-queue, reset attempts or move next_run_at; nothing creates a job from a
+-- resource insert (the only inserts are in capture_links and retry_enrichment above).
 -- ---------------------------------------------------------------------------------------------
 
+create table private.enrichment_job_ledger (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create index enrichment_job_ledger_user_time_idx on private.enrichment_job_ledger (user_id, created_at);
+
+alter table private.enrichment_job_ledger enable row level security;
+
+comment on table private.enrichment_job_ledger is
+  'One row per enrichment job a signed-in client created. Append-only rate-limit counter that deleting links cannot reset.';
+
+-- SECURITY DEFINER so it can write the ledger for the caller. Not exposed: private schema,
+-- empty search_path, no execute for API roles. The caller's role is read from the role setting,
+-- because current_user is the owner inside a definer function.
 create function private.limit_enrichment_jobs()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
   v_recent integer;
 begin
-  if current_user <> 'authenticated' then
+  if coalesce(pg_catalog.current_setting('role', true), '') <> 'authenticated' then
     return new;
   end if;
 
@@ -341,22 +364,26 @@ begin
       using errcode = 'SC429', hint = 'retry_after_seconds=3600';
   end if;
 
+  delete from private.enrichment_job_ledger l
+  where l.user_id = new.user_id and l.created_at < now() - interval '2 days';
+
   select count(*) into v_recent
-  from public.enrichment_jobs j
-  where j.user_id = new.user_id and j.created_at > now() - interval '10 minutes';
+  from private.enrichment_job_ledger l
+  where l.user_id = new.user_id and l.created_at > now() - interval '10 minutes';
   if v_recent >= 200 then
     raise exception 'Too many links are waiting for details. Try again shortly.'
       using errcode = 'SC429', hint = 'retry_after_seconds=600';
   end if;
 
   select count(*) into v_recent
-  from public.enrichment_jobs j
-  where j.user_id = new.user_id and j.created_at > now() - interval '1 day';
+  from private.enrichment_job_ledger l
+  where l.user_id = new.user_id and l.created_at > now() - interval '1 day';
   if v_recent >= 2000 then
     raise exception 'You''ve reached today''s limit for fetching link details. Try again tomorrow.'
       using errcode = 'SC429', hint = 'retry_after_seconds=86400';
   end if;
 
+  insert into private.enrichment_job_ledger (user_id) values (new.user_id);
   return new;
 end;
 $$;

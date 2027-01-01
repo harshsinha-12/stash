@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(84);
+select plan(91);
 
 create schema tests;
 grant usage on schema tests to authenticated, service_role;
@@ -621,6 +621,9 @@ from generate_series(1, 200) g;
 insert into public.enrichment_jobs (user_id, resource_id, state, finished_at)
 select user_id, id, 'succeeded', now() from public.resources
 where user_id = '00000000-0000-4000-8000-00000000000b' and domain = 'bulk.example';
+-- ...and the ledger has counted them, as it does for every job a client creates.
+insert into private.enrichment_job_ledger (user_id)
+select '00000000-0000-4000-8000-00000000000b' from generate_series(1, 200);
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000000b", "role": "authenticated"}';
 insert into public.resources (user_id, url, normalized_url, domain)
@@ -630,6 +633,52 @@ select throws_ok(
      select user_id, id from public.resources where normalized_url = 'https://direct.example/one' $$,
   'SC429', null, 'a direct insert cannot queue more than 200 jobs per user in 10 minutes'
 );
+
+-- Deleting links (which cascades to their jobs) does not hand back a fresh window.
+delete from public.resources where user_id = '00000000-0000-4000-8000-00000000000b' and domain = 'bulk.example';
+select throws_ok(
+  $$ insert into public.enrichment_jobs (user_id, resource_id)
+     select user_id, id from public.resources where normalized_url = 'https://direct.example/one' $$,
+  'SC429', null, 'deleting links does not reset the per-user window'
+);
+select throws_ok(
+  $$ select count(*) from private.enrichment_job_ledger $$,
+  '42501', null, 'signed-in users cannot read the ledger'
+);
+
+-- A client cannot re-queue work or reset its state.
+select throws_ok(
+  $$ update public.enrichment_jobs set state = 'queued', attempts = 0, next_run_at = now(), lease_until = null
+     where user_id = '00000000-0000-4000-8000-00000000000b' $$,
+  '42501', null, 'signed-in users cannot update jobs (no re-queue, attempts or next_run_at reset)'
+);
+select throws_ok(
+  $$ delete from public.enrichment_jobs where user_id = '00000000-0000-4000-8000-00000000000b' $$,
+  '42501', null, 'signed-in users cannot delete jobs (no delete and re-insert around the per-link window)'
+);
+select throws_ok(
+  $$ insert into public.enrichment_jobs (user_id, resource_id, state, attempts, next_run_at)
+     select user_id, id, 'queued', 0, now() from public.resources where normalized_url = 'https://direct.example/one' $$,
+  '42501', null, 'a direct insert can set only user_id and resource_id'
+);
+
+-- A link inserted directly has no job, and the worker only ever claims jobs.
+insert into public.resources (user_id, url, normalized_url, domain)
+values ('00000000-0000-4000-8000-00000000000b', 'https://orphan.example/x', 'https://orphan.example/x', 'orphan.example');
+reset role;
+select is(
+  (select count(*)::integer from public.enrichment_jobs j join public.resources r on r.id = j.resource_id
+   where r.normalized_url = 'https://orphan.example/x'),
+  0,
+  'inserting a link directly does not create a job'
+);
+set local role service_role;
+select is(
+  (select count(*)::integer from public.claim_enrichment_jobs(50, 120)),
+  0,
+  'the worker claims nothing for links without a job'
+);
+reset role;
 
 reset role;
 set local role service_role;

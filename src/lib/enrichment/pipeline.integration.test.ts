@@ -28,6 +28,9 @@ import { runEnrichmentBatch } from "./worker";
  * write to a hosted project.
  */
 
+// Test-only switches and local stack keys, not app configuration: the validated env module would
+// throw whenever they are unset, and this test is skipped by default.
+// eslint-disable-next-line no-restricted-syntax
 const env = process.env;
 const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(supabaseUrl);
